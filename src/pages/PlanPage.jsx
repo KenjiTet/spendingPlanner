@@ -30,6 +30,21 @@ function taxByPersonOf(people) {
 }
 
 /**
+ * Recap column of the viewer, falling back to the household one when their place is not in the plan
+ * @param {{ id: string }[]} columns - from computeTotals, the household one last
+ * @param {string | undefined} slotId
+ */
+function ownColumnOf(columns, slotId) {
+  const own = columns.find((column) => column.id === slotId)
+
+  if (!own) {
+    return columns[columns.length - 1]
+  }
+
+  return own
+}
+
+/**
  * Places whose tax this person may change: their own, and any free one when they created the plan
  * @param {object} plan
  * @param {string} userId
@@ -79,6 +94,8 @@ export default function PlanPage() {
   } = useOutletContext()
 
   const isSolo = plan.people.length < 2
+  // What is left to the viewer alone: the common lines count for their share only
+  const ownRemaining = ownColumnOf(totals.columns, slotId)
   const expenseScopes = scopesOf(plan.people, slotId, { common: 'Budget commun', own: 'Mon budget', other: 'Budget de' })
   const savingScopes = scopesOf(plan.people, slotId, { common: 'Épargne commune', own: 'Mon épargne', other: 'Épargne de' })
   const taxByPerson = taxByPersonOf(plan.people)
@@ -114,7 +131,7 @@ export default function PlanPage() {
   return (
     <div className="plan-layout">
       <div className="plan-layout__side">
-        <RemainingPanel monthly={totals.monthlyRemaining} annual={totals.annualRemaining} />
+        <RemainingPanel monthly={ownRemaining.monthly.remaining} annual={ownRemaining.annual.remaining} />
         <PlanTree sections={outline} extras={extras} />
         <SavePanel status={saveStatus} onSave={flush} />
       </div>

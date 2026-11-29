@@ -2776,10 +2776,6 @@ a.form__submit {
   color: var(--accent);
 }
 
-.remaining--negative {
-  border-color: var(--danger);
-}
-
 .remaining--negative .remaining__amount {
   color: var(--danger);
 }
@@ -2985,10 +2981,6 @@ a.form__submit {
   /* Slid away, only the handle is left against the edge of the screen */
   .remaining--hidden {
     translate: calc(100% - var(--remaining-handle)) 0;
-  }
-
-  .remaining--negative {
-    background: color-mix(in srgb, var(--danger-tint) 92%, transparent);
   }
 
   .remaining__handle {
