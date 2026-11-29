@@ -1,11 +1,11 @@
 import { useOutletContext } from 'react-router-dom'
-import WarningBanner from '../components/WarningBanner.jsx'
 import ScopedSection from '../components/ScopedSection.jsx'
 import ChartsSection from '../components/ChartsSection.jsx'
 import SummarySection from '../components/SummarySection.jsx'
 import TaxSection from '../components/TaxSection.jsx'
 import UnnamedLinesBanner from '../components/UnnamedLinesBanner.jsx'
 import PlanTree from '../components/PlanTree.jsx'
+import RemainingPanel from '../components/RemainingPanel.jsx'
 import SavePanel from '../components/SavePanel.jsx'
 import { monthlyTaxOf, SHARED, toScopeTree } from '../utils/plan.js'
 
@@ -114,12 +114,12 @@ export default function PlanPage() {
   return (
     <div className="plan-layout">
       <div className="plan-layout__side">
+        <RemainingPanel monthly={totals.monthlyRemaining} annual={totals.annualRemaining} />
         <PlanTree sections={outline} extras={extras} />
         <SavePanel status={saveStatus} onSave={flush} />
       </div>
 
       <div className="plan-layout__main">
-        <WarningBanner monthlyRemaining={totals.monthlyRemaining} annualRemaining={totals.annualRemaining} />
         <UnnamedLinesBanner lines={plan.categories} />
 
         <ScopedSection

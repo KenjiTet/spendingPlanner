@@ -73,6 +73,9 @@ const deletePreset = db.prepare('delete from expense_presets where id = ? and pl
 // How far back the entry habits are looked for
 const SUGGESTION_DAYS = 90
 
+// A note describes an expense in a few words, the form stopping well below this
+const NOTE_MAX_LENGTH = 200
+
 const MONTH_PATTERN = /^\d{4}-\d{2}$/
 const YEAR_PATTERN = /^\d{4}$/
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
@@ -205,7 +208,7 @@ router.post('/', (req, res) => {
     slot_id: req.slotId,
     amount,
     spent_on: spentOn,
-    note: String(req.body.note ?? ''),
+    note: String(req.body.note ?? '').trim().slice(0, NOTE_MAX_LENGTH),
     created_at: new Date().toISOString(),
   }
 

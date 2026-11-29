@@ -8,6 +8,9 @@ import Icon from './Icon.jsx'
 import Sheet from './Sheet.jsx'
 import Toast from './Toast.jsx'
 
+// Longest note kept with an expense
+const NOTE_MAX_LENGTH = 120
+
 // Class carrying the sub-group colour of the budget, neutral for lines outside any sub-group
 function toneClass(base, color) {
   if (!color) {
@@ -64,7 +67,7 @@ function groupByDay(expenses) {
 /**
  * The viewer's expenses of the month in a sheet, grouped by day, latest day first, each one correctable or removable
  * @param {object} props
- * @param {{ id: string, line_id: string, amount: number, spent_on: string }[]} props.history
+ * @param {{ id: string, line_id: string, amount: number, spent_on: string, note: string }[]} props.history
  * @param {Record<string, { label: string }>} props.lines - from indexLines
  * @param {(expense: object) => void} props.onEdit
  * @param {(id: string) => void} props.onRemove
@@ -106,7 +109,11 @@ function ExpenseHistorySheet({ history, lines, onEdit, onRemove }) {
                 <ul className="recent__list">
                   {group.items.map((expense, index) => (
                     <li key={`history-${expense.id}-${index}`} className="recent__item">
-                      <span className="recent__label">{lines[expense.line_id]?.label ?? 'Ligne supprimée'}</span>
+                      <span className="recent__text">
+                        <span className="recent__label">{lines[expense.line_id]?.label ?? 'Ligne supprimée'}</span>
+                        {!!expense.note && <span className="recent__note">{expense.note}</span>}
+                      </span>
+
                       <span className="recent__amount">{formatAmount(expense.amount)}</span>
 
                       {/* Correcting removes the entry first, so neither is offered once a repayment covers it */}
@@ -186,6 +193,8 @@ export default function QuickAddExpense({
   // No category is chosen in advance: a wrong default would be booked without a second look
   const [lineId, setLineId] = useState(undefined)
   const [spentOn, setSpentOn] = useState(() => toDateValue(new Date()))
+  // What the expense was, written by hand: the categories alone rarely say it
+  const [note, setNote] = useState('')
   const [message, setMessage] = useState('')
   // Pill shown at the top of the screen, its id restarting the animation on each one
   const [toast, setToast] = useState(undefined)
@@ -210,7 +219,7 @@ export default function QuickAddExpense({
 
   // A shortcut books right away on the chosen date, the form itself left untouched
   function bookPreset(preset) {
-    book({ lineId: preset.line_id, amount: preset.amount, note: lines[preset.line_id].label })
+    book({ lineId: preset.line_id, amount: preset.amount, note: preset.label })
   }
 
   // Correcting an expense takes it back into the form, to be fixed and added again
@@ -221,6 +230,7 @@ export default function QuickAddExpense({
     setCurrency(mainCurrency)
     setLineId(expense.line_id)
     setSpentOn(expense.spent_on)
+    setNote(expense.note ?? '')
     setMessage('')
     amountRef.current.focus()
   }
@@ -256,12 +266,13 @@ export default function QuickAddExpense({
       return
     }
 
-    const error = await book({ lineId, amount: converted }, paidNoteOf(value, currency, mainCurrency))
+    const error = await book({ lineId, amount: converted, note: note.trim() }, paidNoteOf(value, currency, mainCurrency))
 
     // The form starts over, the date kept: several receipts of the same day are often typed in a row
     if (!error) {
       setAmount('')
       setLineId(undefined)
+      setNote('')
     }
   }
 
@@ -333,6 +344,16 @@ export default function QuickAddExpense({
             {message}
           </p>
         )}
+
+        {/* Kept with the expense and shown in the history, so a line like "Divers" still says what it was */}
+        <input
+          className="quick-add__note"
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          placeholder="Note (facultatif)"
+          aria-label="Note"
+          maxLength={NOTE_MAX_LENGTH}
+        />
 
         {/* Amount and button on one row at the bottom, within reach of the thumb */}
         <div className="quick-add__amount" data-tour="expense-amount">

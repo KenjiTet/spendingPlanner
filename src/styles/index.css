@@ -1363,17 +1363,6 @@ input.subgroup__name,
   font-size: 0.9rem;
 }
 
-.banner__list {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 0;
-  padding: 0;
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
-}
-
 /* ------------------------------------------------------------------ */
 /* Sidebar                                                              */
 /* ------------------------------------------------------------------ */
@@ -2701,6 +2690,10 @@ a.form__submit {
   html {
     scroll-behavior: smooth;
   }
+
+  .remaining {
+    transition: translate 0.2s ease;
+  }
 }
 
 /* The outline and the save button stay in sight together, the outline shrinking and scrolling to leave room */
@@ -2713,6 +2706,82 @@ a.form__submit {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* The figure the amounts are edited against, at the top of the sticky column so it never scrolls away */
+.remaining {
+  /* Width of the handle left on the screen edge once the card is slid away, on the phone layout */
+  --remaining-handle: 28px;
+
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  /* Keeps the handle inside the rounded corners */
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+/* The card only floats, and so only slides away, on the phone layout */
+.remaining__handle {
+  display: none;
+}
+
+.remaining__figures {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+}
+
+.remaining__main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+}
+
+.remaining__label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.remaining__amount {
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The yearly figure, a caption under the amount */
+.remaining__annual {
+  margin: 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.remaining__annual--negative {
+  color: var(--danger);
+}
+
+.remaining--positive .remaining__amount {
+  color: var(--accent);
+}
+
+.remaining--negative {
+  border-color: var(--danger);
+}
+
+.remaining--negative .remaining__amount {
+  color: var(--danger);
 }
 
 .plan-tree {
@@ -2899,13 +2968,78 @@ a.form__submit {
     border-top: 1px solid var(--border);
   }
 
+  /* Rides above the save bar, pinned to the screen edge so it can slide out of sight */
+  .remaining {
+    position: fixed;
+    right: 0;
+    bottom: calc(var(--savebar-height) + 12px);
+    z-index: 15;
+    border-right: 0;
+    border-radius: 16px 0 0 16px;
+    /* Lets the lines underneath show through, so it reads as an overlay and not as a block of the page */
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 6px 20px var(--shadow);
+  }
+
+  /* Slid away, only the handle is left against the edge of the screen */
+  .remaining--hidden {
+    translate: calc(100% - var(--remaining-handle)) 0;
+  }
+
+  .remaining--negative {
+    background: color-mix(in srgb, var(--danger-tint) 92%, transparent);
+  }
+
+  .remaining__handle {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: var(--remaining-handle);
+    padding: 0;
+    border: 0;
+    background: var(--accent);
+    color: var(--on-accent);
+    cursor: pointer;
+  }
+
+  /* The arrow points where the card is about to go */
+  .remaining__handle .chevron {
+    opacity: 1;
+    transform: rotate(-45deg);
+  }
+
+  .remaining--hidden .remaining__handle .chevron {
+    transform: rotate(135deg);
+  }
+
+  .remaining__figures {
+    gap: 1px;
+    padding: 9px 16px 9px 12px;
+  }
+
+  .remaining__main {
+    justify-content: start;
+    gap: 8px;
+  }
+
+  .remaining__amount {
+    font-size: 1.1rem;
+  }
+
+  .remaining__annual {
+    padding-top: 0;
+    border-top: 0;
+    font-size: 0.7rem;
+  }
+
   .save__button {
     box-shadow: none;
   }
 
-  /* The last section scrolls clear of the bar instead of ending under it */
+  /* The last section scrolls clear of the bar and of the card above it */
   .plan-layout__main {
-    padding-bottom: var(--savebar-height);
+    padding-bottom: calc(var(--savebar-height) + 68px);
   }
 
   .plan-tree {
@@ -3569,6 +3703,22 @@ html:has(.pull) {
   border-color: var(--accent);
 }
 
+.quick-add__note {
+  min-width: 0;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.quick-add__note:focus {
+  outline: 0;
+  border-color: var(--accent);
+}
+
 .quick-add__scroll {
   flex: 1 1 auto;
   min-height: 0;
@@ -3616,12 +3766,25 @@ html:has(.pull) {
   stroke-width: 2.5;
 }
 
-.recent__label {
+/* Category and note stacked, on the width left by the amount and the actions */
+.recent__text {
   flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.recent__label,
+.recent__note {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.recent__note {
+  font-size: 0.8rem;
+  color: var(--muted);
 }
 
 /* Days of the history sheet, each one a block apart */
@@ -5229,12 +5392,17 @@ html:has(.pull) {
     bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom));
   }
 
+  .remaining {
+    bottom: calc(var(--tabbar-height) + var(--savebar-height) + 12px + env(safe-area-inset-bottom));
+  }
+
   /* Below 16px, iOS zooms the whole page in when a field gets the focus */
   .form__field input,
   .form__field select,
   .line__name,
   .line__amount,
-  .subgroup__name {
+  .subgroup__name,
+  .quick-add__note {
     font-size: 16px;
   }
 
