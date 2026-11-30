@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
-import { computeTotals, toAmount } from '../utils/plan.js'
+import { amountForPeriod, computeTotals, scopeOf, toAmount } from '../utils/plan.js'
 import { itemToRow, LISTS, rowsToPlan } from '../utils/planMapper.js'
 
 // Typing is saved once the person pauses, not on every keystroke
@@ -248,6 +248,33 @@ export default function usePlan(planId) {
   }
 
   /**
+   * Moves one line between the monthly budget and the annual one: its amount is read in the unit of the section it
+   * joins, and it leaves its group, a group belonging to one section only. Its expenses stay attached to it.
+   * @param {'categories' | 'annuals'} listKey - the list it leaves
+   * @param {'categories' | 'annuals'} targetKey - the list it joins
+   * @param {string} id
+   */
+  function moveItemPeriod(listKey, targetKey, id) {
+    const line = latest.current[listKey].find((candidate) => candidate.id === id)
+    const { period } = LISTS[targetKey]
+    const moved = {
+      ...line,
+      amount: amountForPeriod(line.amount, period),
+      // Outside any group, the line lands directly in the scope it already belonged to
+      parent: scopeOf(latest.current[LISTS[listKey].groupKey], line),
+    }
+
+    // A queued edit would be written against the section the line has just left
+    cancel(`${listKey}-${id}`)
+    setPlan((current) => ({
+      ...current,
+      [listKey]: current[listKey].filter((item) => item.id !== id),
+      [targetKey]: [...current[targetKey], moved],
+    }))
+    persist(api.patch(`/plans/${planId}/lines/${id}/period`, { period }))
+  }
+
+  /**
    * Appends a sub-group with a first line in it, the line written only once its group exists on the server
    * @param {'subgroups' | 'savingGroups'} groupKey
    * @param {'categories' | 'savings'} listKey
@@ -312,6 +339,7 @@ export default function usePlan(planId) {
     addItem,
     updateItem,
     removeItem,
+    moveItemPeriod,
     addSubgroup,
     removeSubgroup,
   }

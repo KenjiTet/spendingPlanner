@@ -4,6 +4,8 @@ import { scopeOf, SHARED, toAmount, toScopeTree } from './plan.js'
 // Share of the budget from which a gauge warns that the limit is close
 export const WARNING_RATIO = 0.8
 
+const DAY_MS = 86400000
+
 /**
  * Local calendar date as YYYY-MM-DD, the format of date inputs and of the database
  * @param {Date} date
@@ -57,6 +59,47 @@ export function daysLeftIn(month, today) {
   const { to } = monthRange(month)
 
   return Number(to.slice(8)) - today.getDate() + 1
+}
+
+/**
+ * First and last day of a year
+ * @param {string} year - YYYY
+ */
+export function yearRange(year) {
+  return { from: `${year}-01-01`, to: `${year}-12-31` }
+}
+
+/**
+ * Window of the yearly gauges: January to the end of the month shown
+ * @param {string} month - YYYY-MM
+ */
+export function yearToDateRange(month) {
+  return { from: yearRange(month.slice(0, 4)).from, to: monthRange(month).to }
+}
+
+// Whole days from one YYYY-MM-DD day to another, both read as local dates
+function daysBetween(from, to) {
+  return Math.round((new Date(`${to}T00:00`) - new Date(`${from}T00:00`)) / DAY_MS)
+}
+
+/**
+ * Share of a period already lived, where an even spending rhythm would stand today: none of a period still
+ * to come, all of one already over
+ * @param {{ from: string, to: string }} range - YYYY-MM-DD bounds, both counted
+ * @param {Date} today
+ */
+export function paceOf(range, today) {
+  const day = toDateValue(today)
+
+  if (day < range.from) {
+    return 0
+  }
+
+  if (day >= range.to) {
+    return 1
+  }
+
+  return (daysBetween(range.from, day) + 1) / (daysBetween(range.from, range.to) + 1)
 }
 
 /**
@@ -191,10 +234,44 @@ export function buildTracking(plan, expenses, slotId) {
  */
 export function yearToDateTrackingOf(plan, expenses, slotId, month) {
   const months = Number(month.slice(5, 7))
-  const { to } = monthRange(month)
+  const { to } = yearToDateRange(month)
   const categories = plan.categories.map((line) => ({ ...line, amount: toAmount(line.amount) * months }))
 
   return buildTracking({ ...plan, categories }, expenses.filter((expense) => expense.spent_on <= to), slotId)
+}
+
+/**
+ * Heading of an annual scope, telling the block apart from the monthly gauges above it
+ * @param {string} scopeId
+ * @param {boolean} isSolo
+ */
+function annualLabelOf(scopeId, isSolo) {
+  if (isSolo) {
+    return 'Budget annuel'
+  }
+
+  if (scopeId === SHARED) {
+    return 'Budget annuel commun'
+  }
+
+  return 'Mon budget annuel'
+}
+
+/**
+ * Tracking of the annual envelopes: the whole year's amount as the budget, against everything booked since January.
+ * Unlike a monthly line it is never prorated, which is the very point of putting a lumpy expense in one.
+ * @param {object} plan
+ * @param {{ line_id: string, amount: number }[]} expenses - of the whole year
+ * @param {string} slotId - the place this person holds in the plan
+ */
+export function annualTrackingOf(plan, expenses, slotId) {
+  const section = { ...plan, categories: plan.annuals, subgroups: plan.annualGroups }
+  const isSolo = plan.people.length < 2
+
+  return buildTracking(section, expenses, slotId).map((scope) => ({
+    ...scope,
+    label: annualLabelOf(scope.id, isSolo),
+  }))
 }
 
 /**
@@ -274,18 +351,24 @@ export function manualGroupsOf(scope) {
 }
 
 /**
- * Looks up the label, colour and scope of every expense line, for the history
+ * Looks up the label, colour, scope and section of every expense line, for the history
  * @param {object} plan
  */
 export function indexLines(plan) {
-  return plan.categories.reduce((index, line) => {
-    const subgroup = plan.subgroups.find((candidate) => candidate.id === line.parent)
+  const indexOf = (lines, groups, annual) =>
+    lines.reduce((index, line) => {
+      const group = groups.find((candidate) => candidate.id === line.parent)
 
-    return {
-      ...index,
-      [line.id]: { label: line.label, color: subgroup?.color, scope: scopeOf(plan.subgroups, line) },
-    }
-  }, {})
+      return {
+        ...index,
+        [line.id]: { label: line.label, color: group?.color, scope: scopeOf(groups, line), annual },
+      }
+    }, {})
+
+  return {
+    ...indexOf(plan.categories, plan.subgroups, false),
+    ...indexOf(plan.annuals, plan.annualGroups, true),
+  }
 }
 
 /**
@@ -309,12 +392,14 @@ export function elapsedDaysIn(month, today) {
 }
 
 /**
- * Money spent on each day of the month against an even share of the budget, days still to come having no status
- * @param {{ spent_on: string, amount: number }[]} expenses
+ * Money spent on each day of the month against an even share of the budget, days still to come having no status.
+ * An expense drawn from an annual envelope is listed with its day but kept out of the pace: the month's budget
+ * never held it, so it must not turn the day red
+ * @param {{ spent_on: string, amount: number, annual?: boolean }[]} expenses
  * @param {string} month - YYYY-MM
  * @param {Date} today
  * @param {number} dailyBudget - what can be spent per day for the month to land on its budget
- * @returns {{ date: string, day: number, spent: number, items: object[], status?: 'ok' | 'warning' | 'over' }[]}
+ * @returns {{ date: string, day: number, spent: number, booked: number, items: object[], status?: 'ok' | 'warning' | 'over' }[]}
  */
 export function dailySpendingOf(expenses, month, today, dailyBudget) {
   const itemsByDay = expenses.reduce((groups, expense) => {
@@ -328,14 +413,15 @@ export function dailySpendingOf(expenses, month, today, dailyBudget) {
   return Array.from({ length: lastDay }, (_unused, index) => {
     const day = index + 1
     const items = itemsByDay[day] ?? []
-    const spent = items.reduce((sum, expense) => sum + toAmount(expense.amount), 0)
+    const sumOf = (list) => list.reduce((sum, expense) => sum + toAmount(expense.amount), 0)
+    const spent = sumOf(items.filter((expense) => !expense.annual))
     let status
 
     if (day <= elapsed) {
       status = gaugeStatus(spent, dailyBudget)
     }
 
-    return { date: `${month}-${String(day).padStart(2, '0')}`, day, spent, items, status }
+    return { date: `${month}-${String(day).padStart(2, '0')}`, day, spent, booked: sumOf(items), items, status }
   })
 }
 
@@ -427,7 +513,8 @@ export function shareCountOf(plan) {
 }
 
 /**
- * The viewer's part of each expense, a common one being split equally; expenses on removed lines are left out
+ * The viewer's part of each expense, a common one being split equally; expenses on removed lines are left out.
+ * One drawn from an annual envelope is flagged: the month's budget never held it
  * @param {object} plan
  * @param {{ line_id: string, amount: number }[]} expenses
  * @param {object} lines - from indexLines
@@ -442,7 +529,7 @@ export function viewerExpensesOf(plan, expenses, lines) {
         amount = amount / shareCountOf(plan)
       }
 
-      return { ...expense, amount }
+      return { ...expense, amount, annual: !!lines[expense.line_id].annual }
     })
 }
 

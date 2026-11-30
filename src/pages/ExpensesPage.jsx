@@ -8,7 +8,7 @@ import useExpenseShortcuts from '../hooks/useExpenseShortcuts.js'
 import useExpenseSuggestions from '../hooks/useExpenseSuggestions.js'
 import useExpenses from '../hooks/useExpenses.js'
 import { hasName, SHARED } from '../utils/plan.js'
-import { buildTracking, groupLinesOf, indexLines, rankGroupsByUse, toMonthValue, trackedLinesOf } from '../utils/tracking.js'
+import { annualTrackingOf, buildTracking, groupLinesOf, indexLines, rankGroupsByUse, toMonthValue, trackedLinesOf } from '../utils/tracking.js'
 
 // Filter value showing the lines of every part of the plan
 const ALL_SCOPES = 'all'
@@ -48,22 +48,34 @@ export default function ExpensesPage() {
   const [scope, setScope] = useState(ALL_SCOPES)
 
   const tracking = useMemo(() => buildTracking(plan, [], slotId), [plan, slotId])
+  // An envelope of the year is booked on like any other line: only its budget window differs
+  const envelopes = useMemo(() => annualTrackingOf(plan, [], slotId), [plan, slotId])
   // Every line the viewer may book on, grouped as in the budget; a line left unnamed in the budget cannot be picked
-  const viewerLines = useMemo(() => trackedLinesOf(tracking).filter(hasName), [tracking])
+  const monthlyLines = useMemo(() => trackedLinesOf(tracking).filter(hasName), [tracking])
+  const annualLines = useMemo(() => trackedLinesOf(envelopes).filter(hasName), [envelopes])
+  const viewerLines = useMemo(() => [...monthlyLines, ...annualLines], [monthlyLines, annualLines])
   // Most used sub-groups and lines first, so the usual choices sit at the top
   const allGroups = useMemo(() => {
     const usesByLine = Object.fromEntries(usage.lines.map((row) => [row.line_id, row.uses]))
+    const monthly = groupLinesOf(plan.subgroups, monthlyLines)
+    // Flagged as drawn from the year's budget, so picking one is a deliberate choice; the ids stay distinct
+    const annual = groupLinesOf(plan.annualGroups, annualLines).map((group) => ({
+      ...group,
+      id: `annual-${group.id}`,
+      annual: true,
+    }))
 
-    return rankGroupsByUse(groupLinesOf(plan.subgroups, viewerLines), usesByLine)
-  }, [plan, viewerLines, usage.lines])
+    return rankGroupsByUse([...monthly, ...annual], usesByLine)
+  }, [plan, monthlyLines, annualLines, usage.lines])
   // Offered are the lines typed by hand only: an automatic debit is already counted every month
   const bookableIds = useMemo(() => new Set(viewerLines.filter((line) => !line.autoBook).map((line) => line.id)), [viewerLines])
   // Among them, only those of the part of the plan chosen in the filter
   const offeredIds = useMemo(() => {
-    const scoped = trackedLinesOf(tracking.filter((part) => scope === ALL_SCOPES || part.id === scope))
+    const inScope = (part) => scope === ALL_SCOPES || part.id === scope
+    const scoped = trackedLinesOf([...tracking.filter(inScope), ...envelopes.filter(inScope)])
 
     return new Set(scoped.map((line) => line.id).filter((id) => bookableIds.has(id)))
-  }, [tracking, scope, bookableIds])
+  }, [tracking, envelopes, scope, bookableIds])
   const lines = useMemo(() => indexLines(plan), [plan])
   // Shortcuts can only be made of lines typed by hand, of any part of the plan whatever the filter
   const bookableGroups = useMemo(() => {

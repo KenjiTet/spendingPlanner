@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatAmountIn } from '../utils/format.js'
-import { EMPTY_RANGE, leftoversOf, LINE_KINDS, lineAmountsOf, TIER_CURRENCY } from '../utils/starterPlan.js'
+import { MONTHS_PER_YEAR } from '../utils/plan.js'
+import { EMPTY_RANGE, leftoversOf, LINE_KINDS, lineAmountsOf, sectionOf, TIER_CURRENCY } from '../utils/starterPlan.js'
 import ColorPicker from './ColorPicker.jsx'
 
 const DEFAULT_COLOR = '1'
@@ -12,9 +13,11 @@ const DEFAULT_COLOR = '1'
  * @param {{ label: string, color: string, lines: { label: string, kind: string, value: number | string, max?: number | string, shortcut?: number | string, autoBook: boolean, scope?: string }[] }[]} props.groups
  * @param {object} props.plan - the draft, whose mode and typical incomes the amounts shown follow
  * @param {boolean} [props.withShortcuts] - expense lines may come with a shortcut of the expense form
+ * @param {number} [props.factor] - what the monthly amount is shown multiplied by, a whole year for the annual section
+ * @param {string} [props.hint] - one line under the title, where the section needs one
  * @param {(groups: object[]) => void} props.onChange
  */
-function GroupsEditor({ title, groups, plan, withShortcuts, onChange }) {
+function GroupsEditor({ title, groups, plan, withShortcuts, factor = 1, hint, onChange }) {
   // Lines of a plan for two tell whether they are common or personal
   const isDuo = plan.mode === 'duo'
 
@@ -66,6 +69,8 @@ function GroupsEditor({ title, groups, plan, withShortcuts, onChange }) {
   return (
     <section className="admin__groups">
       <h3 className="admin__subtitle">{title}</h3>
+
+      {!!hint && <p className="section__hint">{hint}</p>}
 
       {groups.map((group, groupIndex) => (
         <fieldset key={`group-${title}-${groupIndex}`} className="admin__group">
@@ -132,9 +137,9 @@ function GroupsEditor({ title, groups, plan, withShortcuts, onChange }) {
                   <span>Prélèvement auto</span>
                 </label>
 
-                {/* One amount per bracket, at its typical income */}
+                {/* One amount per bracket, at its typical income, in the unit of the section */}
                 <span className="admin__amount">
-                  {lineAmountsOf(line, plan).map((amount) => formatAmountIn(amount, TIER_CURRENCY)).join(' · ')}
+                  {lineAmountsOf(line, plan).map((amount) => formatAmountIn(amount * factor, TIER_CURRENCY)).join(' · ')}
                 </span>
 
                 <button type="button" className="list__remove" aria-label={`Supprimer la ligne ${line.label}`} onClick={() => updateGroup(groupIndex, { lines: group.lines.filter((_, index) => index !== lineIndex) })}>
@@ -250,8 +255,19 @@ export default function StarterPlanEditor({ plan, isNew, onSave, onDelete, onCan
         </button>
       </section>
 
-      <GroupsEditor title="Dépenses" groups={draft.expenses} plan={draft} withShortcuts onChange={(expenses) => setDraft({ ...draft, expenses })} />
-      <GroupsEditor title="Épargne" groups={draft.savings} plan={draft} onChange={(savings) => setDraft({ ...draft, savings })} />
+      <GroupsEditor title="Dépenses" groups={sectionOf(draft, 'expenses')} plan={draft} withShortcuts onChange={(expenses) => setDraft({ ...draft, expenses })} />
+
+      {/* Sized per month like the rest, written per year in the plan: the amounts below are the yearly ones */}
+      <GroupsEditor
+        title="Budget annuel"
+        groups={sectionOf(draft, 'annuals')}
+        plan={draft}
+        factor={MONTHS_PER_YEAR}
+        hint="Valeurs et plafonds mensuels comme dans les autres sections : ces lignes se taillent dans le même revenu. Les montants affichés sont leur total sur l’année, qui est ce que le plan reçoit."
+        onChange={(annuals) => setDraft({ ...draft, annuals })}
+      />
+
+      <GroupsEditor title="Épargne" groups={sectionOf(draft, 'savings')} plan={draft} onChange={(savings) => setDraft({ ...draft, savings })} />
 
       <p className="admin__totals">{totalsLabelOf(draft)}</p>
 

@@ -54,6 +54,16 @@ const STEPS = [
   {
     chapter: 'Budget',
     to: '/plan',
+    target: '#plan-annuals',
+    title: 'Ce qui ne tombe pas chaque mois',
+    text: {
+      solo: 'Vacances, cadeaux, charges annuelles : prévoyez-les ici, par an. Pas besoin de les découper en douze, le suivi se fait sur l’année entière.',
+      duo: 'Vacances, cadeaux, charges annuelles : prévoyez-les ici, par an, ensemble ou chacun de votre côté. Le suivi se fait sur l’année entière.',
+    },
+  },
+  {
+    chapter: 'Budget',
+    to: '/plan',
     target: '#plan-summary',
     title: 'Le récapitulatif',
     text: 'Ici, la synthèse de votre budget avec ce qu’il vous reste à la fin du mois et de l’année.',
@@ -129,6 +139,13 @@ const STEPS = [
     target: '[data-tour="gauges"]',
     title: 'Les jauges',
     text: 'Une jauge par catégorie pour savoir où vous en êtes dans chaque dépense !',
+  },
+  {
+    chapter: 'Vue d’ensemble',
+    to: '/',
+    target: '[data-tour="annual-gauges"]',
+    title: 'Et sur l’année',
+    text: 'Le budget annuel a ses propres jauges, comptées depuis janvier : un gros achat n’y fait pas exploser le mois où il tombe.',
   },
   {
     chapter: 'Profil',

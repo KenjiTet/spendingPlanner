@@ -179,6 +179,8 @@ function readStarterPlan(id, input) {
     label: readLabel(input.label, 'Plan'),
     ranges: input.ranges.map(readRange).sort((first, second) => first.min - second.min),
     expenses: groupsOf('expenses'),
+    // Lines budgeted for the whole year, their value still written per month like every other
+    annuals: groupsOf('annuals'),
     savings: groupsOf('savings'),
   }
 
@@ -191,10 +193,10 @@ function readStarterPlan(id, input) {
  * Refuses percentages that alone eat the tax and the reserve: fixed amounts shrink at a low income, percentages
  * cannot. A common line of a pair takes its percentage of the household, so each person pays that same percentage of
  * their income
- * @param {{ expenses: object[], savings: object[] }} plan
+ * @param {{ expenses: object[], annuals: object[], savings: object[] }} plan
  */
 function checkPercentages(plan) {
-  const percent = [...plan.expenses, ...plan.savings]
+  const percent = [...plan.expenses, ...plan.annuals, ...plan.savings]
     .flatMap((group) => group.lines)
     .filter((line) => line.kind === 'percent')
     .reduce((sum, line) => sum + line.value, 0)

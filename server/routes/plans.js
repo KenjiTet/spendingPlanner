@@ -4,12 +4,13 @@ import { canBookOnLine, canEditScope, isPlanCreator, requireMembership, slotOf }
 import { requireUser } from '../auth.js'
 import { db } from '../db.js'
 import { fail } from '../errors.js'
-import { readAmount, readFlag, readId, readKind, readPosition } from '../input.js'
+import { readAmount, readFlag, readId, readKind, readPeriod, readPosition } from '../input.js'
 import { randomShareCode, SHARE_CODE_PATTERN } from '../shareCode.js'
 import expensesRouter from './expenses.js'
 import settlementsRouter from './settlements.js'
 
 const TAX_TIMINGS = ['monthly', 'yearly']
+const MONTHS_PER_YEAR = 12
 const MAX_SLOTS = 2
 const CODE_ATTEMPTS = 5
 
@@ -59,13 +60,13 @@ const listLines = db.prepare('select * from plan_lines where plan_id = ? order b
 const findGroup = db.prepare('select * from plan_groups where id = ?')
 const findLine = db.prepare('select * from plan_lines where id = ?')
 const insertGroup = db.prepare(
-  'insert into plan_groups (id, plan_id, kind, label, color, owner_id, position) values (@id, @plan_id, @kind, @label, @color, @owner_id, @position)'
+  'insert into plan_groups (id, plan_id, kind, period, label, color, owner_id, position) values (@id, @plan_id, @kind, @period, @label, @color, @owner_id, @position)'
 )
 const updateGroup = db.prepare(
   'update plan_groups set label = @label, color = @color, owner_id = @owner_id, position = @position where id = @id and plan_id = @plan_id'
 )
 const insertLine = db.prepare(
-  'insert into plan_lines (id, plan_id, kind, label, amount, auto_book, owner_id, group_id, position) values (@id, @plan_id, @kind, @label, @amount, @auto_book, @owner_id, @group_id, @position)'
+  'insert into plan_lines (id, plan_id, kind, period, label, amount, auto_book, owner_id, group_id, position) values (@id, @plan_id, @kind, @period, @label, @amount, @auto_book, @owner_id, @group_id, @position)'
 )
 const updateLine = db.prepare(
   'update plan_lines set label = @label, amount = @amount, auto_book = @auto_book, owner_id = @owner_id, group_id = @group_id, position = @position where id = @id and plan_id = @plan_id'
@@ -81,6 +82,8 @@ const deleteGroupWithLines = db.transaction((groupId, planId) => {
   deleteGroup.run(groupId, planId)
 })
 const deleteLine = db.prepare('delete from plan_lines where id = ? and plan_id = ?')
+// A line moving between the monthly budget and the annual one leaves its group, a group belonging to one section
+const moveLinePeriod = db.prepare('update plan_lines set period = ?, amount = ?, group_id = null where id = ? and plan_id = ?')
 const deletePlan = db.prepare('delete from plans where id = ?')
 
 /**
@@ -188,20 +191,35 @@ function requireEditable(planId, slotId, row) {
 }
 
 /**
+ * The same budget read in the other unit: a yearly envelope holds twelve months of a monthly line.
+ * The front end applies the same rule to its optimistic state, this one being authoritative.
+ * @param {number} amount
+ * @param {string} period - the one being moved to
+ */
+function amountForPeriod(amount, period) {
+  if (period === 'yearly') {
+    return amount * MONTHS_PER_YEAR
+  }
+
+  return amount / MONTHS_PER_YEAR
+}
+
+/**
  * Placement columns of a line: inside a sub-group it always shares the sub-group's scope
  * @param {string} planId
  * @param {string} kind
+ * @param {string} period
  * @param {unknown} groupId
  * @param {string | null} ownerId
  */
-function resolvePlacement(planId, kind, groupId, ownerId) {
+function resolvePlacement(planId, kind, period, groupId, ownerId) {
   if (!groupId) {
     return { group_id: null, owner_id: ownerId }
   }
 
   const group = findGroup.get(String(groupId))
 
-  if (!group || group.plan_id !== planId || group.kind !== kind) {
+  if (!group || group.plan_id !== planId || group.kind !== kind || group.period !== period) {
     fail(400, 'Ce groupe n’appartient pas à cette section du plan.')
   }
 
@@ -217,6 +235,7 @@ function toGroupRow(req) {
     id: readId(req.body.id),
     plan_id: req.params.planId,
     kind: readKind(req.body.kind),
+    period: readPeriod(req.body.period),
     label: String(req.body.label ?? ''),
     color: String(req.body.color ?? '1'),
     owner_id: readOwner(req.slotId, req.body.owner_id),
@@ -232,12 +251,14 @@ function toGroupRow(req) {
 function toLineRow(req) {
   const planId = req.params.planId
   const kind = readKind(req.body.kind)
-  const placement = resolvePlacement(planId, kind, req.body.group_id, req.body.owner_id ?? null)
+  const period = readPeriod(req.body.period)
+  const placement = resolvePlacement(planId, kind, period, req.body.group_id, req.body.owner_id ?? null)
 
   return {
     id: readId(req.body.id),
     plan_id: planId,
     kind,
+    period,
     label: String(req.body.label ?? ''),
     amount: readAmount(req.body.amount),
     auto_book: readFlag(req.body.auto_book),
@@ -260,6 +281,8 @@ const importPlan = db.transaction((planId, payload, slotIds) => {
       id: readId(group.id),
       plan_id: planId,
       kind: readKind(group.kind),
+      // A plan file saved before the annual section existed carries monthly rows only
+      period: readPeriod(group.period ?? 'monthly'),
       label: String(group.label ?? ''),
       color: String(group.color ?? '1'),
       owner_id: readImportedOwner(slotIds, group.owner_id),
@@ -269,17 +292,19 @@ const importPlan = db.transaction((planId, payload, slotIds) => {
 
   payload.lines.forEach((line, index) => {
     const kind = readKind(line.kind)
+    const period = readPeriod(line.period ?? 'monthly')
     const owner = readImportedOwner(slotIds, line.owner_id)
 
     insertLine.run({
       id: readId(line.id),
       plan_id: planId,
       kind,
+      period,
       label: String(line.label ?? ''),
       amount: readAmount(line.amount),
       auto_book: readFlag(line.auto_book),
       position: readPosition(line.position ?? index),
-      ...resolvePlacement(planId, kind, line.group_id, owner),
+      ...resolvePlacement(planId, kind, period, line.group_id, owner),
     })
   })
 
@@ -498,6 +523,26 @@ router.post('/:planId/lines', (req, res) => {
 router.put('/:planId/lines/:id', (req, res) => {
   requireEditable(req.params.planId, req.slotId, findLine.get(req.params.id))
   updateLine.run(toLineRow(req))
+  res.json({})
+})
+
+// Moving one line between the monthly budget and the annual one, keeping the expenses already booked on it
+router.patch('/:planId/lines/:id/period', (req, res) => {
+  const { planId, id } = req.params
+  const line = findLine.get(id)
+
+  requireEditable(planId, req.slotId, line)
+
+  const period = readPeriod(req.body.period)
+
+  if (line.kind !== 'expense') {
+    fail(400, 'Seule une ligne de dépense change de période.')
+  }
+
+  if (line.period !== period) {
+    moveLinePeriod.run(period, amountForPeriod(Number(line.amount), period), id, planId)
+  }
+
   res.json({})
 })
 

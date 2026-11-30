@@ -18,8 +18,9 @@ function looseTotalOf(scope) {
  * @param {object[]} tree - the expense scopes returned by toScopeTree
  * @param {number} shareCount - how many people split the common lines
  * @param {number} tax - the person's monthly tax
+ * @param {number} annuals - the person's share of the yearly envelopes, as it weighs on their month
  */
-function slicesFor(person, tree, shareCount, tax) {
+function slicesFor(person, tree, shareCount, tax, annuals) {
   const common = tree.find((scope) => scope.id === SHARED)
   const own = tree.find((scope) => scope.id === person.id)
 
@@ -46,6 +47,8 @@ function slicesFor(person, tree, shareCount, tax) {
   const ownPart = [
     ...ownSlices,
     { id: 'own-loose', label: 'Hors groupe', value: looseTotalOf(own), tone: 'neutral', group: 'own' },
+    // What the yearly envelopes take out of the month, in one slice as the tax is
+    { id: 'annuals', label: 'Budget annuel', value: annuals, tone: 'annual', group: 'own' },
     { id: 'tax', label: 'Impôts', value: tax, tone: 'tax', group: 'own' },
   ]
 
@@ -61,8 +64,9 @@ function slicesFor(person, tree, shareCount, tax) {
  * @param {{ id: string, label: string, color: string, scope: string }[]} props.subgroups
  * @param {{ id: string, label: string, amount: number, parent: string }[]} props.categories
  * @param {Record<string, number>} props.taxByScope
+ * @param {Record<string, number>} props.annualsByScope - monthly share of the yearly envelopes, per person
  */
-export default function ChartsSection({ people, scopes, subgroups, categories, taxByScope }) {
+export default function ChartsSection({ people, scopes, subgroups, categories, taxByScope, annualsByScope }) {
   const tree = toScopeTree(scopes, subgroups, categories)
   const shareCount = people.length || 1
 
@@ -73,7 +77,7 @@ export default function ChartsSection({ people, scopes, subgroups, categories, t
           <PieChart
             key={`chart-${person.id}-${index}`}
             title={`Budget de ${person.label}`}
-            slices={slicesFor(person, tree, shareCount, taxByScope[person.id] ?? 0)}
+            slices={slicesFor(person, tree, shareCount, taxByScope[person.id] ?? 0, annualsByScope[person.id] ?? 0)}
             groups={legendGroupsOf(shareCount)}
           />
         ))}

@@ -14,7 +14,7 @@ import usePullToRefresh from '../hooks/usePullToRefresh.js'
 import useYearExpenses from '../hooks/useYearExpenses.js'
 import { formatMonth, formatShortDay } from '../utils/format.js'
 import { loadPreference, savePreference } from '../utils/storage.js'
-import { buildTracking, dailyBudgetOf, dailySpendingOf, daysLeftIn, firstWeekdayOf, indexLines, shareCountOf, spendingPaceOf, spentSlicesOf, toDateValue, toMonthValue, viewerExpensesOf, viewerShareOf, weekRangeOf, weekTrackingOf, yearToDateTrackingOf } from '../utils/tracking.js'
+import { annualTrackingOf, buildTracking, dailyBudgetOf, dailySpendingOf, daysLeftIn, firstWeekdayOf, indexLines, monthRange, paceOf, shareCountOf, spendingPaceOf, spentSlicesOf, toDateValue, toMonthValue, viewerExpensesOf, viewerShareOf, weekRangeOf, weekTrackingOf, yearRange, yearToDateRange, yearToDateTrackingOf } from '../utils/tracking.js'
 
 const PERIOD_KEY = 'dashboard-gauges-period'
 
@@ -44,15 +44,18 @@ export default function DashboardPage() {
   const [period, setPeriod] = useState(() => loadPreference(PERIOD_KEY) ?? 'monthly')
   const isAnnual = period === 'annual'
   const { expenses, error, reload: reloadExpenses, removeExpense } = useExpenses(plan.id, slotId, month)
-  const yearExpenses = useYearExpenses(plan.id, month.slice(0, 4), isAnnual)
+  // Envelopes are followed over the year whatever the period chosen for the gauges, so the year is loaded for them too
+  const hasEnvelopes = !!plan.annuals.length
+  const yearExpenses = useYearExpenses(plan.id, month.slice(0, 4), isAnnual || hasEnvelopes)
 
   // Pulling the page down fetches what the other member of the plan may have changed
   const { indicatorRef, refreshing } = usePullToRefresh(() => Promise.all([reloadPlan(), reloadExpenses(), yearExpenses.reload(), settlements.reload()]))
 
   const tracking = useMemo(() => buildTracking(plan, expenses, slotId), [plan, expenses, slotId])
   const yearTracking = useMemo(() => yearToDateTrackingOf(plan, yearExpenses.expenses, slotId, month), [plan, yearExpenses.expenses, slotId, month])
+  const envelopes = useMemo(() => annualTrackingOf(plan, yearExpenses.expenses, slotId), [plan, yearExpenses.expenses, slotId])
   const lines = useMemo(() => indexLines(plan), [plan])
-  const hasLines = tracking.some((scope) => !!scope.subgroups.length || !!scope.items.length)
+  const hasLines = [...tracking, ...envelopes].some((scope) => !!scope.subgroups.length || !!scope.items.length)
 
   if (!hasLines) {
     return <NoLinesNotice />
@@ -78,17 +81,21 @@ export default function DashboardPage() {
 
   let periodTracking = tracking
   let gaugeNote = undefined
+  // The rhythm marker of the gauges follows the period they cover
+  let gaugePace = paceOf(monthRange(month), today)
 
   if (period === 'weekly') {
     const week = weekRangeOf(month, today)
 
     periodTracking = weekTrackingOf(plan, expenses, slotId, month, week)
     gaugeNote = weekNoteOf(week)
+    gaugePace = paceOf(week, today)
   }
 
   if (isAnnual) {
     periodTracking = yearTracking
     gaugeNote = yearNoteOf(month)
+    gaugePace = paceOf(yearToDateRange(month), today)
   }
 
   return (
@@ -127,7 +134,12 @@ export default function DashboardPage() {
         tracking={periodTracking}
         actions={<PeriodSwitch period={period} onChange={changePeriod} label="Période des jauges" />}
         note={gaugeNote}
+        pace={gaugePace}
+        tour="gauges"
       />
+
+      {/* A lumpy expense is followed over the year, never against the month it happens to fall in */}
+      {hasEnvelopes && <BudgetGauges tracking={envelopes} pace={paceOf(yearRange(month.slice(0, 4)), today)} tour="annual-gauges" />}
     </>
   )
 }

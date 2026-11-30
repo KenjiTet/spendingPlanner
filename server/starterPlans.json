@@ -80,18 +80,11 @@
           ]
         }
       ],
-      "savings": [
+      "annuals": [
         {
-          "label": "Épargne",
-          "color": "7",
+          "label": "Projets",
+          "color": "4",
           "lines": [
-            {
-              "label": "3e pilier",
-              "kind": "rest",
-              "value": 50,
-              "autoBook": false,
-              "max": 600
-            },
             {
               "label": "Voyages",
               "kind": "rest",
@@ -105,6 +98,21 @@
               "value": 20,
               "autoBook": false,
               "max": 100
+            }
+          ]
+        }
+      ],
+      "savings": [
+        {
+          "label": "Épargne",
+          "color": "7",
+          "lines": [
+            {
+              "label": "3e pilier",
+              "kind": "rest",
+              "value": 50,
+              "autoBook": false,
+              "max": 600
             }
           ]
         }
@@ -214,18 +222,11 @@
           ]
         }
       ],
-      "savings": [
+      "annuals": [
         {
-          "label": "Épargne",
-          "color": "7",
+          "label": "Projets",
+          "color": "4",
           "lines": [
-            {
-              "label": "3e pilier",
-              "kind": "rest",
-              "value": 60,
-              "autoBook": false,
-              "max": 600
-            },
             {
               "label": "Voyages",
               "kind": "rest",
@@ -239,6 +240,21 @@
               "value": 20,
               "autoBook": false,
               "max": 100
+            }
+          ]
+        }
+      ],
+      "savings": [
+        {
+          "label": "Épargne",
+          "color": "7",
+          "lines": [
+            {
+              "label": "3e pilier",
+              "kind": "rest",
+              "value": 60,
+              "autoBook": false,
+              "max": 600
             }
           ]
         }
@@ -372,18 +388,11 @@
           ]
         }
       ],
-      "savings": [
+      "annuals": [
         {
-          "label": "Épargne",
-          "color": "7",
+          "label": "Projets",
+          "color": "4",
           "lines": [
-            {
-              "label": "3e pilier",
-              "kind": "rest",
-              "value": 20,
-              "autoBook": false,
-              "max": 600
-            },
             {
               "label": "Voyages",
               "kind": "rest",
@@ -396,6 +405,21 @@
               "kind": "fixed",
               "value": 50,
               "autoBook": false
+            }
+          ]
+        }
+      ],
+      "savings": [
+        {
+          "label": "Épargne",
+          "color": "7",
+          "lines": [
+            {
+              "label": "3e pilier",
+              "kind": "rest",
+              "value": 20,
+              "autoBook": false,
+              "max": 600
             },
             {
               "label": "Placements",
@@ -435,8 +459,8 @@
               "kind": "fixed",
               "value": 25,
               "autoBook": false,
-              "scope": "personal",
-              "shortcut": 2
+              "shortcut": 2,
+              "scope": "personal"
             }
           ]
         },
@@ -495,19 +519,11 @@
           ]
         }
       ],
-      "savings": [
+      "annuals": [
         {
-          "label": "Épargne",
-          "color": "7",
+          "label": "Projets",
+          "color": "4",
           "lines": [
-            {
-              "label": "3e pilier",
-              "kind": "rest",
-              "value": 50,
-              "autoBook": false,
-              "max": 600,
-              "scope": "personal"
-            },
             {
               "label": "Voyages",
               "kind": "rest",
@@ -522,6 +538,22 @@
               "value": 20,
               "autoBook": false,
               "max": 100,
+              "scope": "personal"
+            }
+          ]
+        }
+      ],
+      "savings": [
+        {
+          "label": "Épargne",
+          "color": "7",
+          "lines": [
+            {
+              "label": "3e pilier",
+              "kind": "rest",
+              "value": 50,
+              "autoBook": false,
+              "max": 600,
               "scope": "personal"
             }
           ]
@@ -582,8 +614,8 @@
               "kind": "fixed",
               "value": 30,
               "autoBook": false,
-              "scope": "personal",
-              "shortcut": 2
+              "shortcut": 2,
+              "scope": "personal"
             }
           ]
         },
@@ -642,19 +674,11 @@
           ]
         }
       ],
-      "savings": [
+      "annuals": [
         {
-          "label": "Épargne",
-          "color": "7",
+          "label": "Projets",
+          "color": "4",
           "lines": [
-            {
-              "label": "3e pilier",
-              "kind": "rest",
-              "value": 60,
-              "autoBook": false,
-              "max": 600,
-              "scope": "personal"
-            },
             {
               "label": "Voyages",
               "kind": "rest",
@@ -669,6 +693,22 @@
               "value": 20,
               "autoBook": false,
               "max": 100,
+              "scope": "personal"
+            }
+          ]
+        }
+      ],
+      "savings": [
+        {
+          "label": "Épargne",
+          "color": "7",
+          "lines": [
+            {
+              "label": "3e pilier",
+              "kind": "rest",
+              "value": 60,
+              "autoBook": false,
+              "max": 600,
               "scope": "personal"
             }
           ]
@@ -741,8 +781,8 @@
               "kind": "fixed",
               "value": 30,
               "autoBook": false,
-              "scope": "personal",
-              "shortcut": 2
+              "shortcut": 2,
+              "scope": "personal"
             }
           ]
         },
@@ -815,19 +855,11 @@
           ]
         }
       ],
-      "savings": [
+      "annuals": [
         {
-          "label": "Épargne",
-          "color": "7",
+          "label": "Projets",
+          "color": "4",
           "lines": [
-            {
-              "label": "3e pilier",
-              "kind": "rest",
-              "value": 20,
-              "autoBook": false,
-              "max": 600,
-              "scope": "personal"
-            },
             {
               "label": "Voyages",
               "kind": "rest",
@@ -841,6 +873,22 @@
               "kind": "fixed",
               "value": 50,
               "autoBook": false,
+              "scope": "personal"
+            }
+          ]
+        }
+      ],
+      "savings": [
+        {
+          "label": "Épargne",
+          "color": "7",
+          "lines": [
+            {
+              "label": "3e pilier",
+              "kind": "rest",
+              "value": 20,
+              "autoBook": false,
+              "max": 600,
               "scope": "personal"
             },
             {

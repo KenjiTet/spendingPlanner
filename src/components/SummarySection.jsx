@@ -6,10 +6,23 @@ import Section from './Section.jsx'
 // The figures shown above the leftover line
 const ROWS = [
   { id: 'income', label: 'Revenu net', field: 'income' },
-  { id: 'expenses', label: 'Budget', field: 'expenses' },
+  { id: 'expenses', label: 'Budget mensuel', field: 'expenses' },
+  { id: 'annuals', label: 'Budget annuel', field: 'annuals' },
   { id: 'tax', label: 'Impôts', field: 'tax' },
   { id: 'savings', label: 'Épargne', field: 'savings' },
 ]
+
+/**
+ * The annual envelopes take a row only once the plan holds any, an empty one telling nothing
+ * @param {{ monthly: { annuals: number } }[]} columns
+ */
+function rowsFor(columns) {
+  if (columns.some((column) => !!column.monthly.annuals)) {
+    return ROWS
+  }
+
+  return ROWS.filter((row) => row.id !== 'annuals')
+}
 
 // Flags the leftover figures so an over-allocated budget is obvious
 function toneFor(value) {
@@ -97,7 +110,7 @@ export default function SummarySection({ columns }) {
           </thead>
 
           <tbody>
-            {ROWS.map((row, rowIndex) => (
+            {rowsFor(columns).map((row, rowIndex) => (
               <tr key={`recap-${row.id}-${rowIndex}`}>
                 <th scope="row" className={`summary__label summary__label--${row.id}`}>
                   {row.label}

@@ -1,22 +1,34 @@
 import { useState } from 'react'
 import Gauge from './Gauge.jsx'
+import { formatRoundAmount } from '../utils/format.js'
 import { manualGroupsOf } from '../utils/tracking.js'
 
 // Singular or plural count of the lines behind a group gauge
 function detailLabelOf(count) {
   if (count === 1) {
-    return 'Détail · 1 ligne'
+    return '1 ligne'
   }
 
-  return `Détail · ${count} lignes`
+  return `${count} lignes`
+}
+
+/**
+ * What the cards of a scope add up to, automatic debits left out as in the cards themselves
+ * @param {{ spent: number, budget: number }[]} groups
+ */
+function totalOf(groups) {
+  const sumOf = (key) => groups.reduce((sum, group) => sum + group[key], 0)
+
+  return `${formatRoundAmount(sumOf('spent'))} / ${formatRoundAmount(sumOf('budget'))}`
 }
 
 /**
  * Gauge of one sub-group, its lines unfolding on a click
  * @param {object} props
  * @param {{ label: string, color?: string, items: object[], spent: number, budget: number, fill: number, status: string }} props.group
+ * @param {number} [props.pace] - share of the period already lived, marked on every bar of the card
  */
-function GaugeCard({ group }) {
+function GaugeCard({ group, pace }) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -29,6 +41,7 @@ function GaugeCard({ group }) {
           budget={group.budget}
           fill={group.fill}
           status={group.status}
+          pace={pace}
           size="group"
         />
 
@@ -42,7 +55,7 @@ function GaugeCard({ group }) {
         <ul className="budget-card__lines">
           {group.items.map((line, index) => (
             <li key={`gauge-${line.id}-${index}`}>
-              <Gauge label={line.label} spent={line.spent} budget={line.budget} fill={line.fill} status={line.status} />
+              <Gauge label={line.label} spent={line.spent} budget={line.budget} fill={line.fill} status={line.status} pace={pace} />
             </li>
           ))}
         </ul>
@@ -57,8 +70,10 @@ function GaugeCard({ group }) {
  * @param {object[]} props.tracking - scopes from buildTracking
  * @param {import('react').ReactNode} [props.actions] - controls beside the first title
  * @param {string} [props.note] - one line under the first title
+ * @param {number} [props.pace] - share of the period already lived, marked on every bar
+ * @param {string} [props.tour] - step of the guided tour this block answers to, none when omitted
  */
-export default function BudgetGauges({ tracking, actions, note }) {
+export default function BudgetGauges({ tracking, actions, note, pace, tour }) {
   // A scope made only of automatic debits has nothing left to follow
   const scopes = tracking
     .map((scope) => ({ ...scope, groups: manualGroupsOf(scope) }))
@@ -67,9 +82,10 @@ export default function BudgetGauges({ tracking, actions, note }) {
   return (
     <>
       {scopes.map((scope, scopeIndex) => (
-        <section key={`budget-${scope.id}-${scopeIndex}`} className="budget" data-tour="gauges">
+        <section key={`budget-${scope.id}-${scopeIndex}`} className="budget" data-tour={tour}>
           <header className="budget__head">
             <h2 className="budget__title">{scope.label}</h2>
+            <span className="budget__total">{totalOf(scope.groups)}</span>
             {scopeIndex === 0 && actions}
           </header>
 
@@ -78,7 +94,7 @@ export default function BudgetGauges({ tracking, actions, note }) {
           <ul className="budget__grid">
             {scope.groups.map((group, index) => (
               <li key={`budget-group-${group.id}-${index}`}>
-                <GaugeCard group={group} />
+                <GaugeCard group={group} pace={pace} />
               </li>
             ))}
           </ul>

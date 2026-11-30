@@ -9,9 +9,18 @@ function currencyFormatter(currency) {
   return new Intl.NumberFormat('fr-CH', { style: 'currency', currency })
 }
 
+/**
+ * Currency formatter of a given code, cents left out
+ * @param {string} currency
+ */
+function roundCurrencyFormatter(currency) {
+  return new Intl.NumberFormat('fr-CH', { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 0 })
+}
+
 // Single place where amounts are turned into display strings, in the reference currency of the signed-in account
 let mainCurrency = DEFAULT_CURRENCY
 let formatter = currencyFormatter(mainCurrency)
+let roundFormatter = roundCurrencyFormatter(mainCurrency)
 
 /**
  * Switches the currency amounts are shown in, set from the profile as soon as the account is known
@@ -26,6 +35,7 @@ export function setMainCurrency(currency) {
 
   mainCurrency = next
   formatter = currencyFormatter(next)
+  roundFormatter = roundCurrencyFormatter(next)
 }
 
 // The currency amounts are currently shown in
@@ -42,6 +52,17 @@ export function formatAmount(amount) {
   }
 
   return formatter.format(value)
+}
+
+// Formats an amount without its cents, where the size of the figure matters more than the exact one
+export function formatRoundAmount(amount) {
+  const value = Number(amount)
+
+  if (!Number.isFinite(value)) {
+    return roundFormatter.format(0)
+  }
+
+  return roundFormatter.format(value)
 }
 
 /**

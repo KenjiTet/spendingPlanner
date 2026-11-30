@@ -30,7 +30,7 @@ function scopeLabelOf(scope) {
 /**
  * Category chips, each sub-group headed in its budget colour and set apart from the next one
  * @param {object} props
- * @param {{ id: string, label: string, color?: string, scope?: string, lines: { id: string, label: string, autoBook?: boolean }[] }[]} props.groups
+ * @param {{ id: string, label: string, color?: string, scope?: string, annual?: boolean, lines: { id: string, label: string, autoBook?: boolean }[] }[]} props.groups
  * @param {string | undefined} props.selected
  * @param {(id: string) => void} props.onSelect
  */
@@ -46,6 +46,8 @@ export default function CategoryGroups({ groups, selected, onSelect }) {
           <p className="categories__head">
             <span className="categories__label">{group.label}</span>
             {showScope && !!group.scope && <span className="scope__badge">{scopeLabelOf(group.scope)}</span>}
+            {/* Drawn from the year's envelope rather than from this month's budget */}
+            {!!group.annual && <span className="scope__badge scope__badge--annual">Annuel</span>}
           </p>
 
           <ul className="chips">

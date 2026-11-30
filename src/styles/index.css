@@ -16,6 +16,8 @@
   --warning: #d98a06;
   --warning-tint: #fdf3dc;
   --shadow: rgb(27 35 32 / 10%);
+  /* The rhythm marker of a gauge, readable over the bar as well as over the empty track */
+  --pace-mark: rgb(27 35 32 / 40%);
   --overlay: rgb(27 35 32 / 40%);
   --sidebar-width: 232px;
   /* Bottom bars of the phone layout, so the page leaves room for them */
@@ -29,6 +31,9 @@
   --expense-tint: #fceee7;
   --savings: #0f9d76;
   --savings-tint: #e2f5ee;
+  /* The yearly envelopes, set aside month after month */
+  --annual: #b07d10;
+  --annual-tint: #fbf1dc;
   --neutral-tint: #eeece7;
   /* Parts of a shared plan: the common one and the viewer's own, the other person's staying neutral */
   --common: #4f46e5;
@@ -40,6 +45,7 @@
 
   /* Chart palette: the four flows of the month, then the cycling sub-group colours */
   --chart-expense: #dd5a2f;
+  --chart-annual: #b07d10;
   --chart-tax: #4b5563;
   --chart-savings: #0f9d76;
   --chart-rest: #f5a524;
@@ -177,6 +183,11 @@ body {
 .section--savings {
   --section-color: var(--savings);
   --section-tint: var(--savings-tint);
+}
+
+.section--annual {
+  --section-color: var(--annual);
+  --section-tint: var(--annual-tint);
 }
 
 .section--tax {
@@ -352,6 +363,7 @@ body {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
 
 .section__hint {
   margin: 0;
@@ -578,6 +590,10 @@ body {
 
 .summary__label--savings {
   color: var(--savings);
+}
+
+.summary__label--annuals {
+  color: var(--annual);
 }
 
 .summary__label--tax {
@@ -825,6 +841,10 @@ body {
   stroke: var(--chart-expense);
 }
 
+.chart__slice--annual {
+  stroke: var(--chart-annual);
+}
+
 .chart__slice--tax {
   stroke: var(--chart-tax);
 }
@@ -914,6 +934,10 @@ body {
 
 .swatch--expense {
   background: var(--chart-expense);
+}
+
+.swatch--annual {
+  background: var(--chart-annual);
 }
 
 .swatch--tax {
@@ -2509,6 +2533,16 @@ input.subgroup__name,
   color: var(--muted);
 }
 
+/* Drawn from the year's envelopes rather than from the budget of this month */
+.scope__badge--annual {
+  background: var(--annual-tint);
+  color: var(--annual);
+}
+
+.history__label .scope__badge {
+  margin-left: 6px;
+}
+
 h4.subgroup__name {
   margin: 0;
   border: 0;
@@ -2644,6 +2678,12 @@ a.form__submit {
   border-color: var(--accent);
   background: var(--success-tint);
   color: var(--accent);
+}
+
+/* Sends a line to the other expense section, so it hovers in the colour of the one it sits in */
+.line__period:hover {
+  border-color: var(--section-color);
+  color: var(--section-color);
 }
 
 /* The editor gets more room when the outline stands beside it */
@@ -2841,6 +2881,10 @@ a.form__submit {
 
 .tree__section--savings {
   --tree-color: var(--savings);
+}
+
+.tree__section--annual {
+  --tree-color: var(--annual);
 }
 
 /* Each level hangs off a thin guide line, like a file explorer */
@@ -3444,24 +3488,28 @@ a.form__submit {
   --gauge-color: var(--danger);
 }
 
+/* Head: the name, and what the figure below is drawn from, kept quiet */
 .gauge__head {
   margin: 0;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  font-size: 0.9rem;
-}
-
-.gauge--group .gauge__head {
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 0.75rem;
+  color: var(--muted);
 }
 
 .gauge__label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.gauge--group .gauge__label {
+  font-size: 0.95rem;
 }
 
 .gauge__figures {
@@ -3469,9 +3517,27 @@ a.form__submit {
   white-space: nowrap;
 }
 
-.gauge__budget {
-  color: var(--muted);
-  font-weight: 400;
+/* What is left to spend: the figure to act on, coloured only once the status calls for it */
+.gauge__remaining {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.gauge--group .gauge__remaining {
+  font-size: 1.3rem;
+}
+
+.gauge--warning .gauge__remaining,
+.gauge--over .gauge__remaining {
+  color: var(--gauge-color);
+}
+
+.gauge__track {
+  position: relative;
+  display: grid;
+  margin-top: 2px;
 }
 
 .gauge__meter {
@@ -3502,15 +3568,16 @@ a.form__submit {
   background: var(--gauge-color);
 }
 
-.gauge__hint {
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-
-.gauge--warning .gauge__hint,
-.gauge--over .gauge__hint {
-  color: var(--gauge-color);
-  font-weight: 600;
+/* Where an even rhythm would stand today, placed by the gauge itself */
+.gauge__pace {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: var(--pace, 50%);
+  width: 2px;
+  border-radius: 999px;
+  background: var(--pace-mark);
+  translate: -1px 0;
 }
 
 .budget {
@@ -3520,17 +3587,28 @@ a.form__submit {
 
 .budget__title {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
 }
 
-/* Scope title, with the period switch beside the first one */
+/* Scope title and its total, with the period switch beside the first one */
 .budget__head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.budget__total {
+  margin-left: auto;
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .budget__head + .section__hint {
@@ -3603,7 +3681,7 @@ html:has(.pull) {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   /* An unfolded card grows alone, its neighbours keep their height */
   align-items: start;
   gap: 12px;
@@ -3612,11 +3690,11 @@ html:has(.pull) {
 .budget-card {
   display: grid;
   align-content: start;
-  gap: 12px;
-  padding: 14px;
+  gap: 10px;
+  padding: 12px 14px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
 }
 
 .budget-card__head {
@@ -3629,9 +3707,9 @@ html:has(.pull) {
   display: inline-flex;
   align-items: center;
   justify-self: start;
-  gap: 8px;
+  gap: 6px;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   padding: 0;
   border: 0;
   background: transparent;
@@ -3658,6 +3736,7 @@ html:has(.pull) {
   gap: 10px;
   border-top: 1px solid var(--border);
 }
+
 
 /* Quick add */
 /* The whole card fits the screen: filter on top, choices scrolling in the middle, amount and button at the bottom */

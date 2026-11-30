@@ -144,14 +144,30 @@ export function withDefaults(plan) {
   return {
     ...plan,
     subgroups: plan.subgroups ?? [],
+    annualGroups: plan.annualGroups ?? [],
     savingGroups: plan.savingGroups ?? [],
     categories: plan.categories.map((line) => ({ ...line, parent: line.parent ?? SHARED })),
+    annuals: (plan.annuals ?? []).map((line) => ({ ...line, parent: line.parent ?? SHARED })),
     savings: plan.savings.map((line) => ({
       ...line,
       parent: line.parent ?? line.owner ?? SHARED,
       owner: undefined,
     })),
   }
+}
+
+/**
+ * The same budget read in the other unit: a yearly envelope holds twelve months of a monthly line.
+ * The server applies the same rule when a line changes section and is authoritative.
+ * @param {number | string} amount
+ * @param {'monthly' | 'yearly'} period - the one being moved to
+ */
+export function amountForPeriod(amount, period) {
+  if (period === 'yearly') {
+    return toAmount(amount) * MONTHS_PER_YEAR
+  }
+
+  return toAmount(amount) / MONTHS_PER_YEAR
 }
 
 /**
@@ -179,16 +195,19 @@ function toColumn(id, label, figures) {
     monthly: {
       income: figures.income,
       expenses: figures.expenses,
+      annuals: figures.annuals,
       tax: figures.tax,
       savings: figures.savings,
-      remaining: figures.income - figures.expenses - figures.tax - figures.savings,
+      remaining: figures.income - figures.expenses - figures.annuals - figures.tax - figures.savings,
     },
     annual: {
       income: figures.annualIncome,
       expenses: figures.annualExpenses,
+      annuals: figures.yearlyAnnuals,
       tax: figures.annualTax,
       savings: figures.annualSavings,
-      remaining: figures.annualIncome - figures.annualExpenses - figures.annualTax - figures.annualSavings,
+      remaining:
+        figures.annualIncome - figures.annualExpenses - figures.yearlyAnnuals - figures.annualTax - figures.annualSavings,
     },
   }
 }
@@ -203,7 +222,11 @@ export function computeTotals(plan) {
   const annualTax = sumPeople(plan.people, 'annualTax')
   const monthlyCategories = sumAmounts(plan.categories)
   const monthlySavings = sumAmounts(plan.savings)
+  // An envelope is budgeted for the whole year; setting a twelfth of it aside every month is what it costs
+  const yearlyAnnuals = sumAmounts(plan.annuals)
+  const monthlyAnnuals = yearlyAnnuals / MONTHS_PER_YEAR
   const expensesByScope = sumByScope(plan.subgroups, plan.categories)
+  const annualsByScope = sumByScope(plan.annualGroups, plan.annuals)
   const savingsByScope = sumByScope(plan.savingGroups, plan.savings)
 
   // Spreading the tax over the year is each person's cash-flow choice, it never changes the annual result
@@ -221,15 +244,18 @@ export function computeTotals(plan) {
     const netMonthly = toAmount(person.netMonthly)
     const share = (expensesByScope[SHARED] ?? 0) / shareCount
     const expenses = share + (expensesByScope[person.id] ?? 0)
+    const yearlyShare = (annualsByScope[SHARED] ?? 0) / shareCount + (annualsByScope[person.id] ?? 0)
     const savings = (savingsByScope[SHARED] ?? 0) / shareCount + (savingsByScope[person.id] ?? 0)
 
     return toColumn(person.id, person.label, {
       income: netMonthly,
       expenses,
+      annuals: yearlyShare / MONTHS_PER_YEAR,
       tax: monthlyTaxOf(person),
       savings,
       annualIncome: netMonthly * MONTHS_PER_YEAR,
       annualExpenses: expenses * MONTHS_PER_YEAR,
+      yearlyAnnuals: yearlyShare,
       annualTax: toAmount(person.annualTax),
       annualSavings: savings * MONTHS_PER_YEAR,
     })
@@ -239,10 +265,12 @@ export function computeTotals(plan) {
     toColumn('household', 'Total', {
       income: monthlyNetIncome,
       expenses: monthlyExpenses,
+      annuals: monthlyAnnuals,
       tax: monthlyTax,
       savings: monthlySavings,
       annualIncome: annualNetIncome,
       annualExpenses,
+      yearlyAnnuals,
       annualTax,
       annualSavings,
     })
@@ -253,13 +281,15 @@ export function computeTotals(plan) {
     monthlyTax,
     monthlyCategories,
     monthlyExpenses,
+    monthlyAnnuals,
     monthlySavings,
-    monthlyRemaining: monthlyNetIncome - monthlyExpenses - monthlyTax - monthlySavings,
+    monthlyRemaining: monthlyNetIncome - monthlyExpenses - monthlyAnnuals - monthlyTax - monthlySavings,
     annualNetIncome,
     annualTax,
     annualExpenses,
+    yearlyAnnuals,
     annualSavings,
-    annualRemaining: annualNetIncome - annualExpenses - annualTax - annualSavings,
+    annualRemaining: annualNetIncome - annualExpenses - yearlyAnnuals - annualTax - annualSavings,
     columns,
   }
 }
@@ -300,8 +330,10 @@ export function normalizePlan(plan) {
       annualTax: toAmount(person.annualTax),
     })),
     categories: plan.categories.map(normalizeItem),
+    annuals: (plan.annuals ?? []).map(normalizeItem),
     savings: plan.savings.map(normalizeItem),
     subgroups: plan.subgroups ?? [],
+    annualGroups: plan.annualGroups ?? [],
     savingGroups: plan.savingGroups ?? [],
   }
 }

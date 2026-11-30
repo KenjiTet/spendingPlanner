@@ -6,7 +6,7 @@ import MonthCalendar from './MonthCalendar.jsx'
  * Month calendar, each lived day coloured by what was spent against an even share of the budget.
  * Hovering a day tells its total, clicking it lists its expenses below the grid, one's own being removable.
  * @param {object} props
- * @param {{ date: string, day: number, spent: number, items: object[], status?: string }[]} props.days - from dailySpendingOf
+ * @param {{ date: string, day: number, spent: number, booked: number, items: object[], status?: string }[]} props.days - from dailySpendingOf
  * @param {number} props.firstWeekday - position of the 1st in a Monday-first week, from firstWeekdayOf
  * @param {number} props.dailyBudget
  * @param {string} props.today - YYYY-MM-DD
@@ -51,7 +51,8 @@ export default function SpendingCalendar({ days, firstWeekday, dailyBudget, toda
         <section className="calendar__details" aria-live="polite">
           <header className="calendar__details-head">
             <h3 className="history__date">{formatDay(selected.date)}</h3>
-            <span className="history__amount">{formatAmount(selected.spent)}</span>
+            {/* Everything booked that day, envelopes included, so the total matches the list below */}
+            <span className="history__amount">{formatAmount(selected.booked)}</span>
           </header>
 
           {!selected.items.length && <p className="section__hint">Aucune dépense ce jour-là.</p>}
@@ -66,7 +67,11 @@ export default function SpendingCalendar({ days, firstWeekday, dailyBudget, toda
                     <span className={`swatch swatch--${line?.color ?? 'neutral'}`} aria-hidden="true" />
 
                     <span className="history__text">
-                      <span className="history__label">{line?.label}</span>
+                      <span className="history__label">
+                        {line?.label}
+                        {/* Drawn from the year's budget: it is listed with its day but left out of the daily pace */}
+                        {!!line?.annual && <span className="scope__badge scope__badge--annual">Annuel</span>}
+                      </span>
                       {!!expense.note && <span className="history__meta">{expense.note}</span>}
                     </span>
 

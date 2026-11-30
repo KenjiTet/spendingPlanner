@@ -9,6 +9,8 @@ import RemainingPanel from '../components/RemainingPanel.jsx'
 import SavePanel from '../components/SavePanel.jsx'
 import { monthlyTaxOf, SHARED, toScopeTree } from '../utils/plan.js'
 
+const ANNUAL_AUTO_TITLE = 'Prélèvement automatique : compté comme dépensé dès le 1er janvier, sans saisie'
+
 /**
  * The fixed scopes, the viewer's own part right after the common one and named as theirs
  * @param {{ id: string, label: string }[]} people
@@ -27,6 +29,14 @@ function scopesOf(people, slotId, labels) {
 // Monthly tax of each person, for the charts; nothing leaves the account monthly when it is paid once a year
 function taxByPersonOf(people) {
   return Object.fromEntries(people.map((person) => [person.id, monthlyTaxOf(person)]))
+}
+
+/**
+ * What the yearly envelopes take out of each person's month, read from the recap so both tell the same figure
+ * @param {{ id: string, monthly: { annuals: number } }[]} columns
+ */
+function annualsByPersonOf(columns) {
+  return Object.fromEntries(columns.map((column) => [column.id, column.monthly.annuals]))
 }
 
 /**
@@ -87,6 +97,7 @@ export default function PlanPage() {
     removeItem,
     addSubgroup,
     removeSubgroup,
+    moveItemPeriod,
     saveStatus,
     flush,
     showSavings,
@@ -97,10 +108,13 @@ export default function PlanPage() {
   // What is left to the viewer alone: the common lines count for their share only
   const ownRemaining = ownColumnOf(totals.columns, slotId)
   const expenseScopes = scopesOf(plan.people, slotId, { common: 'Budget commun', own: 'Mon budget', other: 'Budget de' })
+  const annualScopes = scopesOf(plan.people, slotId, { common: 'Budget commun', own: 'Mon budget', other: 'Budget de' })
   const savingScopes = scopesOf(plan.people, slotId, { common: 'Épargne commune', own: 'Mon épargne', other: 'Épargne de' })
   const taxByPerson = taxByPersonOf(plan.people)
+  const annualsByPerson = annualsByPersonOf(totals.columns)
   const editableScopes = [SHARED, slotId]
   const visibleExpenseScopes = visibleScopesOf(expenseScopes, isSolo)
+  const visibleAnnualScopes = visibleScopesOf(annualScopes, isSolo)
   const visibleSavingScopes = visibleScopesOf(savingScopes, isSolo)
 
   // What the outline beside the editor lists, in the order of the page, without the sections turned off in the profile
@@ -111,6 +125,14 @@ export default function PlanPage() {
       tone: 'expense',
       total: totals.monthlyExpenses,
       scopes: toScopeTree(visibleExpenseScopes, plan.subgroups, plan.categories),
+      flat: isSolo,
+    },
+    {
+      id: 'annuals',
+      title: 'Budget annuel',
+      tone: 'annual',
+      total: totals.yearlyAnnuals,
+      scopes: toScopeTree(visibleAnnualScopes, plan.annualGroups, plan.annuals),
       flat: isSolo,
     },
     {
@@ -145,6 +167,8 @@ export default function PlanPage() {
           tone="expense"
           addLabel="Ligne de budget"
           autoBookable
+          moveUnit="an"
+          onMovePeriod={(id) => moveItemPeriod('categories', 'annuals', id)}
           total={totals.monthlyExpenses}
           scopes={visibleExpenseScopes}
           editableScopes={editableScopes}
@@ -158,6 +182,31 @@ export default function PlanPage() {
           onAddSubgroup={(subgroup, line) => addSubgroup('subgroups', 'categories', subgroup, line)}
           onUpdateSubgroup={(id, field, value) => updateItem('subgroups', id, field, value)}
           onRemoveSubgroup={(id) => removeSubgroup('subgroups', 'categories', id)}
+        />
+
+        <ScopedSection
+          title="Budget annuel"
+          anchor="annuals"
+          tone="annual"
+          addLabel="Ligne de budget"
+          unit="an"
+          autoBookable
+          autoBookTitle={ANNUAL_AUTO_TITLE}
+          moveUnit="mois"
+          onMovePeriod={(id) => moveItemPeriod('annuals', 'categories', id)}
+          total={totals.yearlyAnnuals}
+          scopes={visibleAnnualScopes}
+          editableScopes={editableScopes}
+          shareCount={plan.people.length}
+          flat={isSolo}
+          subgroups={plan.annualGroups}
+          items={plan.annuals}
+          onAddLine={(line) => addItem('annuals', line)}
+          onUpdateLine={(id, field, value) => updateItem('annuals', id, field, value)}
+          onRemoveLine={(id) => removeItem('annuals', id)}
+          onAddSubgroup={(subgroup, line) => addSubgroup('annualGroups', 'annuals', subgroup, line)}
+          onUpdateSubgroup={(id, field, value) => updateItem('annualGroups', id, field, value)}
+          onRemoveSubgroup={(id) => removeSubgroup('annualGroups', 'annuals', id)}
         />
 
         {showSavings && (
@@ -199,6 +248,7 @@ export default function PlanPage() {
           subgroups={plan.subgroups}
           categories={plan.categories}
           taxByScope={taxByPerson}
+          annualsByScope={annualsByPerson}
         />
 
         <SummarySection columns={summaryColumnsOf(totals.columns, isSolo)} />

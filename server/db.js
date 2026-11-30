@@ -50,6 +50,12 @@ addColumnIfMissing('users', 'tutorial_done', 'integer not null default 1 check (
 addColumnIfMissing('users', 'main_currency', "text not null default 'CHF'")
 addColumnIfMissing('expenses', 'settlement_id', 'text references settlements (id) on delete set null')
 
+// The annual budget came after the monthly one: every group and line saved before it stays monthly
+const PERIOD_COLUMN = "text not null default 'monthly' check (period in ('monthly', 'yearly'))"
+
+addColumnIfMissing('plan_groups', 'period', PERIOD_COLUMN)
+addColumnIfMissing('plan_lines', 'period', PERIOD_COLUMN)
+
 // Each place inherits the timing its plan used to set for everyone
 if (addColumnIfMissing('plan_slots', 'tax_timing', "text not null default 'monthly' check (tax_timing in ('monthly', 'yearly'))")) {
   db.exec('update plan_slots set tax_timing = (select tax_timing from plans where plans.id = plan_slots.plan_id)')

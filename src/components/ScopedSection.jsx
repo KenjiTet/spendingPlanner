@@ -6,11 +6,35 @@ import ColorPicker from './ColorPicker.jsx'
 import ConfirmSheet from './ConfirmSheet.jsx'
 import NameInput from './NameInput.jsx'
 import Section from './Section.jsx'
-import { AUTO_COLORS, createItem, createSubgroup, SHARED, toScopeTree } from '../utils/plan.js'
+import { amountForPeriod, AUTO_COLORS, createItem, createSubgroup, SHARED, toScopeTree } from '../utils/plan.js'
 
 // Names given to a sub-group and a line the moment they are created, before they are renamed
 const NEW_SUBGROUP = 'Nouveau groupe'
 const NEW_LINE = 'Nouvelle ligne'
+
+// Section a line is sent to by the move button, named after the unit its amounts are set for
+const MOVE_SECTIONS = { an: 'annuel', mois: 'mensuel' }
+
+/**
+ * What moving a line does, spelled out before it is confirmed
+ * @param {{ label: string, amount: number | string } | undefined} line
+ * @param {string} moveUnit - unit of the section it would join
+ */
+function moveMessageOf(line, moveUnit) {
+  if (!line) {
+    return ''
+  }
+
+  if (moveUnit === 'mois') {
+    const monthly = formatAmount(amountForPeriod(line.amount, 'monthly'))
+
+    return `« ${line.label} » rejoint le budget mensuel : son montant devient ${monthly} par mois. Les dépenses déjà saisies la suivent.`
+  }
+
+  const yearly = formatAmount(amountForPeriod(line.amount, 'yearly'))
+
+  return `« ${line.label} » rejoint le budget annuel : son montant devient ${yearly} par an. Les dépenses déjà saisies la suivent.`
+}
 
 // Picks the next colour so two sub-groups created in a row do not look alike
 function nextColor(count) {
@@ -87,7 +111,11 @@ function toggleIn(ids, id) {
  * @param {string} props.anchor - section key used by the element ids the plan outline links to
  * @param {string} props.tone - drives the accent colour of the card
  * @param {string} props.addLabel - wording of the button adding a line
- * @param {boolean} [props.autoBookable] - lines may be flagged as debited automatically every month
+ * @param {string} [props.unit] - period the amounts are set for, shown beside every total
+ * @param {boolean} [props.autoBookable] - lines may be flagged as debited automatically every period
+ * @param {string} [props.autoBookTitle] - what that flag means, the period being the section's own
+ * @param {'mois' | 'an'} [props.moveUnit] - unit of the section lines may be moved to
+ * @param {(id: string) => void} [props.onMovePeriod] - moves one line to that section, the button shown only with it
  * @param {number} props.total
  * @param {{ id: string, label: string }[]} props.scopes - common first, then one per person
  * @param {string[]} [props.editableScopes] - scopes the viewer may change, all of them when omitted
@@ -108,7 +136,11 @@ export default function ScopedSection({
   anchor,
   tone,
   addLabel,
+  unit = 'mois',
   autoBookable,
+  autoBookTitle = 'Prélèvement automatique : compté comme dépensé dès le 1er du mois, sans saisie',
+  moveUnit,
+  onMovePeriod,
   total,
   scopes,
   editableScopes,
@@ -132,8 +164,11 @@ export default function ScopedSection({
   const [toggled, setToggled] = useState([])
   // Group waiting for the confirmation of its deletion
   const [removalId, setRemovalId] = useState(undefined)
+  // Line waiting for the confirmation of its move to the other section, where its amount changes unit
+  const [movingId, setMovingId] = useState(undefined)
   const tree = toScopeTree(scopes, subgroups, items)
   const removal = subgroups.find((subgroup) => subgroup.id === removalId)
+  const moving = items.find((item) => item.id === movingId)
 
   // Adds a new line under a sub-group, ready to be typed into
   function addLine(parent) {
@@ -154,6 +189,11 @@ export default function ScopedSection({
   function confirmRemoval() {
     onRemoveSubgroup(removal.id)
     setRemovalId(undefined)
+  }
+
+  function confirmMove() {
+    onMovePeriod(moving.id)
+    setMovingId(undefined)
   }
 
   function endDrag() {
@@ -298,7 +338,7 @@ export default function ScopedSection({
           value={item.amount}
           onChange={(event) => onUpdateLine(item.id, 'amount', event.target.value)}
           placeholder="0"
-          aria-label="Montant par mois"
+          aria-label={`Montant par ${unit}`}
         />
 
         {autoBookable && (
@@ -308,11 +348,25 @@ export default function ScopedSection({
             onClick={() => onUpdateLine(item.id, 'autoBook', !item.autoBook)}
             aria-pressed={!!item.autoBook}
             aria-label="Prélèvement automatique"
-            title="Prélèvement automatique : compté comme dépensé dès le 1er du mois, sans saisie"
+            title={autoBookTitle}
           >
             <span aria-hidden="true">↻</span>
             {/* The word goes on a phone, the symbol alone keeping the line on one row */}
             <span className="line__auto-text">Auto</span>
+          </button>
+        )}
+
+        {/* The two expense sections are each other's destination: the amount follows the unit it lands in */}
+        {!!onMovePeriod && (
+          <button
+            type="button"
+            className="line__auto line__period"
+            onClick={() => setMovingId(item.id)}
+            aria-label={`Basculer ${item.label} dans le budget ${MOVE_SECTIONS[moveUnit]}`}
+            title={`Basculer dans le budget ${MOVE_SECTIONS[moveUnit]}`}
+          >
+            <span aria-hidden="true">⇄</span>
+            <span className="line__auto-text">/ {moveUnit}</span>
           </button>
         )}
 
@@ -328,7 +382,11 @@ export default function ScopedSection({
     )
   }
 
-  const totals = <span className="section__total">{formatAmount(total)} / mois</span>
+  const totals = (
+    <span className="section__total">
+      {formatAmount(total)} / {unit}
+    </span>
+  )
 
   return (
     <Section title={title} id={sectionAnchor(anchor)} tone={tone} actions={totals}>
@@ -354,7 +412,7 @@ export default function ScopedSection({
                 </button>
 
                 <span className="scope__total">
-                  {formatAmount(scope.total)} / mois
+                  {formatAmount(scope.total)} / {unit}
                   {renderShare(scope.id, scope.total)}
                 </span>
               </header>
@@ -466,6 +524,17 @@ export default function ScopedSection({
         onConfirm={confirmRemoval}
         onClose={() => setRemovalId(undefined)}
       />
+
+      {!!onMovePeriod && (
+        <ConfirmSheet
+          open={!!moving}
+          title={`Budget ${MOVE_SECTIONS[moveUnit]}`}
+          message={moveMessageOf(moving, moveUnit)}
+          confirmLabel="Basculer"
+          onConfirm={confirmMove}
+          onClose={() => setMovingId(undefined)}
+        />
+      )}
     </Section>
   )
 }

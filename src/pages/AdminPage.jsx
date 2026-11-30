@@ -21,7 +21,7 @@ function newIdOf(mode) {
  * @param {string} mode
  */
 function blankPlanOf(mode) {
-  return { id: newIdOf(mode), mode, label: '', ranges: [EMPTY_RANGE], expenses: [], savings: [] }
+  return { id: newIdOf(mode), mode, label: '', ranges: [EMPTY_RANGE], expenses: [], annuals: [], savings: [] }
 }
 
 /**

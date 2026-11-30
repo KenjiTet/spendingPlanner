@@ -3,12 +3,23 @@ import { SHARED, toAmount } from './plan.js'
 // Translates between the server rows and the in-memory plan shape the components already use.
 // The database stores "no owner" as SQL NULL, so null is used at this boundary only.
 
-// Which API resource and kind back each list of the in-memory plan
+// Which API resource, kind and period back each list of the in-memory plan
 export const LISTS = {
-  categories: { resource: 'lines', kind: 'expense', groupKey: 'subgroups' },
-  savings: { resource: 'lines', kind: 'saving', groupKey: 'savingGroups' },
-  subgroups: { resource: 'groups', kind: 'expense' },
-  savingGroups: { resource: 'groups', kind: 'saving' },
+  categories: { resource: 'lines', kind: 'expense', period: 'monthly', groupKey: 'subgroups' },
+  annuals: { resource: 'lines', kind: 'expense', period: 'yearly', groupKey: 'annualGroups' },
+  savings: { resource: 'lines', kind: 'saving', period: 'monthly', groupKey: 'savingGroups' },
+  subgroups: { resource: 'groups', kind: 'expense', period: 'monthly' },
+  annualGroups: { resource: 'groups', kind: 'expense', period: 'yearly' },
+  savingGroups: { resource: 'groups', kind: 'saving', period: 'monthly' },
+}
+
+/**
+ * Rows of one section of the plan; those saved before the annual section existed carry no period and are monthly
+ * @param {string} kind
+ * @param {string} period
+ */
+function inSection(kind, period) {
+  return (row) => row.kind === kind && (row.period ?? 'monthly') === period
 }
 
 /**
@@ -66,10 +77,13 @@ export function rowsToPlan({ plan, slots, groups, lines }) {
       annualTax: Number(slot.annual_tax),
       taxTiming: slot.tax_timing,
     })),
-    subgroups: groups.filter((group) => group.kind === 'expense').map(toGroup),
-    savingGroups: groups.filter((group) => group.kind === 'saving').map(toGroup),
-    categories: lines.filter((line) => line.kind === 'expense').map(toLine),
-    savings: lines.filter((line) => line.kind === 'saving').map(toLine),
+    subgroups: groups.filter(inSection('expense', 'monthly')).map(toGroup),
+    annualGroups: groups.filter(inSection('expense', 'yearly')).map(toGroup),
+    savingGroups: groups.filter(inSection('saving', 'monthly')).map(toGroup),
+    categories: lines.filter(inSection('expense', 'monthly')).map(toLine),
+    // Envelopes of the whole year, their amount read per year rather than per month
+    annuals: lines.filter(inSection('expense', 'yearly')).map(toLine),
+    savings: lines.filter(inSection('saving', 'monthly')).map(toLine),
   }
 }
 
@@ -95,9 +109,9 @@ function parentToColumns(parent, groups) {
  * @param {object} item
  */
 export function itemToRow(plan, listKey, item) {
-  const { resource, kind, groupKey } = LISTS[listKey]
+  const { resource, kind, period, groupKey } = LISTS[listKey]
   const position = plan[listKey].findIndex((candidate) => candidate.id === item.id)
-  const base = { id: item.id, plan_id: plan.id, kind, label: item.label, position }
+  const base = { id: item.id, plan_id: plan.id, kind, period, label: item.label, position }
 
   if (resource === 'groups') {
     return { ...base, color: item.color, owner_id: ownerOfScope(item.scope) }
@@ -123,13 +137,14 @@ export function toImportPayload(source, scopeByPerson) {
   // JSON ids are free text, the database needs fresh uuids
   const resolveScope = (scope) => ownerOfScope(scopeByPerson[scope] ?? SHARED)
 
-  const toGroups = (groups, kind) =>
+  const toGroups = (groups, kind, period) =>
     groups.map((group, index) => {
       groupIds[group.id] = crypto.randomUUID()
 
       return {
         id: groupIds[group.id],
         kind,
+        period,
         label: group.label,
         color: group.color,
         owner_id: resolveScope(group.scope),
@@ -137,13 +152,14 @@ export function toImportPayload(source, scopeByPerson) {
       }
     })
 
-  const toLines = (lines, kind) =>
+  const toLines = (lines, kind, period) =>
     lines.map((line, index) => {
       lineIds[line.id] = crypto.randomUUID()
 
       return {
         id: lineIds[line.id],
         kind,
+        period,
         label: line.label,
         amount: toAmount(line.amount),
         auto_book: !!line.autoBook,
@@ -153,8 +169,16 @@ export function toImportPayload(source, scopeByPerson) {
       }
     })
 
-  const groups = [...toGroups(source.subgroups, 'expense'), ...toGroups(source.savingGroups, 'saving')]
-  const lines = [...toLines(source.categories, 'expense'), ...toLines(source.savings, 'saving')]
+  const groups = [
+    ...toGroups(source.subgroups, 'expense', 'monthly'),
+    ...toGroups(source.annualGroups, 'expense', 'yearly'),
+    ...toGroups(source.savingGroups, 'saving', 'monthly'),
+  ]
+  const lines = [
+    ...toLines(source.categories, 'expense', 'monthly'),
+    ...toLines(source.annuals, 'expense', 'yearly'),
+    ...toLines(source.savings, 'saving', 'monthly'),
+  ]
 
   const slots = source.people
     .filter((person) => !!scopeByPerson[person.id] && scopeByPerson[person.id] !== SHARED)

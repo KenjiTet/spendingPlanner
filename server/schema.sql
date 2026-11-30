@@ -50,6 +50,8 @@ create table if not exists plan_groups (
   id text primary key,
   plan_id text not null references plans (id) on delete cascade,
   kind text not null check (kind in ('expense', 'saving')),
+  -- Section the row belongs to alongside its kind: a monthly amount, or an envelope for the whole year
+  period text not null default 'monthly' check (period in ('monthly', 'yearly')),
   label text not null default '',
   color text not null default '1',
   owner_id text references plan_slots (id) on delete cascade,
@@ -60,6 +62,8 @@ create table if not exists plan_lines (
   id text primary key,
   plan_id text not null references plans (id) on delete cascade,
   kind text not null check (kind in ('expense', 'saving')),
+  -- A monthly line's amount is per month, a yearly one's is the envelope of the whole year
+  period text not null default 'monthly' check (period in ('monthly', 'yearly')),
   label text not null default '',
   amount real not null default 0,
   -- A debit that happens every month on its own, counted as spent from the first day

@@ -117,9 +117,20 @@ function roundAmount(amount) {
   return Math.max(ROUNDING_STEP, Math.round(cents / ROUNDING_STEP) * ROUNDING_STEP)
 }
 
-// Every line of a starter plan, expenses and savings together
+/**
+ * Groups of one section of a starter plan, a plan saved before the section existed having none
+ * @param {object} starterPlan
+ * @param {'expenses' | 'annuals' | 'savings'} section
+ */
+export function sectionOf(starterPlan, section) {
+  return starterPlan[section] ?? []
+}
+
+// Every line of a starter plan, the three sections together: all of them are sized out of the same monthly income
 function linesOf(starterPlan) {
-  return [...starterPlan.expenses, ...starterPlan.savings].flatMap((group) => group.lines)
+  return ['expenses', 'annuals', 'savings']
+    .flatMap((section) => sectionOf(starterPlan, section))
+    .flatMap((group) => group.lines)
 }
 
 // A value still being typed counts as nothing, NaN included
@@ -374,9 +385,10 @@ export function leftoversOf(starterPlan) {
  * @param {{ id: string, netMonthly: number }[]} people
  * @param {(line: object, scopeId: string) => number} amountOf - from sizerOf
  * @param {number} rate - units of the main currency per unit of TIER_CURRENCY, for the shortcuts
- * @param {'expense' | 'saving'} section - prefixes the ids, which the import resolves across both sections at once
+ * @param {'expense' | 'annual' | 'saving'} section - prefixes the ids, which the import resolves across the sections at once
+ * @param {number} [factor] - what the monthly amount is multiplied by, a whole year for the annual section
  */
-function buildSection(groups, people, amountOf, rate, section) {
+function buildSection(groups, people, amountOf, rate, section, factor = 1) {
   const isDuo = people.length > 1
   const scopes = [{ id: SHARED }]
 
@@ -417,7 +429,8 @@ function buildSection(groups, people, amountOf, rate, section) {
         lines.push({
           id: lineId,
           label: line.label,
-          amount: roundAmount(amountOf(line, scope.id)),
+          // Rounded on the month first, so a yearly envelope stays an exact twelve times its monthly cost
+          amount: roundAmount(amountOf(line, scope.id)) * factor,
           autoBook: !!line.autoBook,
           parent: subgroupId,
         })
@@ -459,8 +472,9 @@ export function buildStarterPlan(answers, starterPlan, rate) {
   }
 
   const amountOf = sizerOf(starterPlan, people, rate)
-  const expenses = buildSection(starterPlan.expenses, people, amountOf, rate, 'expense')
-  const savings = buildSection(starterPlan.savings, people, amountOf, rate, 'saving')
+  const expenses = buildSection(sectionOf(starterPlan, 'expenses'), people, amountOf, rate, 'expense')
+  const annuals = buildSection(sectionOf(starterPlan, 'annuals'), people, amountOf, rate, 'annual', MONTHS_PER_YEAR)
+  const savings = buildSection(sectionOf(starterPlan, 'savings'), people, amountOf, rate, 'saving')
 
   let name = `Budget de ${answers.firstName}`
 
@@ -473,6 +487,8 @@ export function buildStarterPlan(answers, starterPlan, rate) {
     people,
     subgroups: expenses.subgroups,
     categories: expenses.lines,
+    annualGroups: annuals.subgroups,
+    annuals: annuals.lines,
     savingGroups: savings.subgroups,
     savings: savings.lines,
     presets: expenses.presets,
