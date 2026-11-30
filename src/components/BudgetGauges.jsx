@@ -13,7 +13,7 @@ function detailLabelOf(count) {
 }
 
 /**
- * What the cards of a scope add up to, automatic debits left out as in the cards themselves
+ * What a set of cards adds up to, automatic debits left out as in the cards themselves
  * @param {{ spent: number, budget: number }[]} groups
  */
 function totalOf(groups) {
@@ -65,31 +65,38 @@ function GaugeCard({ group, pace }) {
 }
 
 /**
- * Budget tracking of each scope, one card per sub-group, automatic debits left out since they need no follow-up
+ * One budget followed as a block: a title, then one card per sub-group of every scope. Automatic debits are
+ * left out since they need no follow-up.
  * @param {object} props
+ * @param {string} props.title - what the block counts, the budget of the month or the one of the year
  * @param {object[]} props.tracking - scopes from buildTracking
- * @param {import('react').ReactNode} [props.actions] - controls beside the first title
- * @param {string} [props.note] - one line under the first title
  * @param {number} [props.pace] - share of the period already lived, marked on every bar
  * @param {string} [props.tour] - step of the guided tour this block answers to, none when omitted
  */
-export default function BudgetGauges({ tracking, actions, note, pace, tour }) {
+export default function BudgetGauges({ title, tracking, pace, tour }) {
   // A scope made only of automatic debits has nothing left to follow
   const scopes = tracking
     .map((scope) => ({ ...scope, groups: manualGroupsOf(scope) }))
     .filter((scope) => !!scope.groups.length)
+  const groups = scopes.flatMap((scope) => scope.groups)
+
+  if (!groups.length) {
+    return undefined
+  }
 
   return (
-    <>
-      {scopes.map((scope, scopeIndex) => (
-        <section key={`budget-${scope.id}-${scopeIndex}`} className="budget" data-tour={tour}>
-          <header className="budget__head">
-            <h2 className="budget__title">{scope.label}</h2>
-            <span className="budget__total">{totalOf(scope.groups)}</span>
-            {scopeIndex === 0 && actions}
-          </header>
+    <section className="card budget" data-tour={tour}>
+      <h2 className="budget__heading">{title}</h2>
 
-          {scopeIndex === 0 && !!note && <p className="section__hint">{note}</p>}
+      {scopes.map((scope, scopeIndex) => (
+        <section key={`budget-scope-${scope.id}-${scopeIndex}`} className="budget__scope">
+          {/* A plan for one holds a single scope, whose name would only repeat the title above */}
+          {scopes.length > 1 && (
+            <header className="budget__scope-head">
+              <h3 className="budget__title">{scope.label}</h3>
+              <span className="budget__total">{totalOf(scope.groups)}</span>
+            </header>
+          )}
 
           <ul className="budget__grid">
             {scope.groups.map((group, index) => (
@@ -100,6 +107,6 @@ export default function BudgetGauges({ tracking, actions, note, pace, tour }) {
           </ul>
         </section>
       ))}
-    </>
+    </section>
   )
 }

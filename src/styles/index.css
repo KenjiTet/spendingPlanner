@@ -3584,9 +3584,30 @@ a.form__submit {
   translate: -1px 0;
 }
 
+/* One budget followed as a panel of its own: the month, then the year */
 .budget {
   display: grid;
+  gap: 14px;
+}
+
+.budget__heading {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.budget__scope {
+  display: grid;
   gap: 10px;
+}
+
+/* Scope of a block, only named when the plan holds more than one */
+.budget__scope-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
 }
 
 .budget__title {
@@ -3597,26 +3618,11 @@ a.form__submit {
   color: var(--muted);
 }
 
-/* Scope title and its total, with the period switch beside the first one */
-.budget__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border);
-}
-
 .budget__total {
   margin-left: auto;
   font-size: 0.8rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-}
-
-.budget__head + .section__hint {
-  margin: 0;
 }
 
 /* Pull-to-refresh: a spinner sliding down from above the screen, its distance in pixels set by usePullToRefresh */
@@ -3691,13 +3697,13 @@ html:has(.pull) {
   gap: 12px;
 }
 
+/* Tiles set into the panel, told apart by their fill rather than by a frame */
 .budget-card {
   display: grid;
   align-content: start;
   gap: 10px;
   padding: 12px 14px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--bg);
   border-radius: 12px;
 }
 

@@ -241,23 +241,6 @@ export function yearToDateTrackingOf(plan, expenses, slotId, month) {
 }
 
 /**
- * Heading of an annual scope, telling the block apart from the monthly gauges above it
- * @param {string} scopeId
- * @param {boolean} isSolo
- */
-function annualLabelOf(scopeId, isSolo) {
-  if (isSolo) {
-    return 'Budget annuel'
-  }
-
-  if (scopeId === SHARED) {
-    return 'Budget annuel commun'
-  }
-
-  return 'Mon budget annuel'
-}
-
-/**
  * Tracking of the annual envelopes: the whole year's amount as the budget, against everything booked since January.
  * Unlike a monthly line it is never prorated, which is the very point of putting a lumpy expense in one.
  * @param {object} plan
@@ -266,12 +249,8 @@ function annualLabelOf(scopeId, isSolo) {
  */
 export function annualTrackingOf(plan, expenses, slotId) {
   const section = { ...plan, categories: plan.annuals, subgroups: plan.annualGroups }
-  const isSolo = plan.people.length < 2
 
-  return buildTracking(section, expenses, slotId).map((scope) => ({
-    ...scope,
-    label: annualLabelOf(scope.id, isSolo),
-  }))
+  return buildTracking(section, expenses, slotId)
 }
 
 /**

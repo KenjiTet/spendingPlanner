@@ -12,35 +12,16 @@ import SpentBreakdown from '../components/SpentBreakdown.jsx'
 import useExpenses from '../hooks/useExpenses.js'
 import usePullToRefresh from '../hooks/usePullToRefresh.js'
 import useYearExpenses from '../hooks/useYearExpenses.js'
-import { formatMonth, formatShortDay } from '../utils/format.js'
 import { loadPreference, savePreference } from '../utils/storage.js'
-import { annualTrackingOf, buildTracking, dailyBudgetOf, dailySpendingOf, daysLeftIn, firstWeekdayOf, indexLines, monthRange, paceOf, shareCountOf, spendingPaceOf, spentSlicesOf, toDateValue, toMonthValue, viewerExpensesOf, viewerShareOf, weekRangeOf, weekTrackingOf, yearRange, yearToDateRange, yearToDateTrackingOf } from '../utils/tracking.js'
+import { annualTrackingOf, buildTracking, dailyBudgetOf, dailySpendingOf, daysLeftIn, firstWeekdayOf, indexLines, monthRange, paceOf, shareCountOf, spendingPaceOf, spentSlicesOf, toDateValue, toMonthValue, viewerExpensesOf, viewerShareOf, weekRangeOf, weekTrackingOf, yearRange, yearToDateTrackingOf } from '../utils/tracking.js'
 
-const PERIOD_KEY = 'dashboard-gauges-period'
-
-// Months covered by the yearly gauges, from January to the month shown
-function yearNoteOf(month) {
-  if (month.endsWith('-01')) {
-    return `Budget et dépenses de ${formatMonth(month)}`
-  }
-
-  return `Budget et dépenses cumulés de janvier à ${formatMonth(month)}`
-}
-
-// Days covered by the weekly gauges
-function weekNoteOf(week) {
-  if (week.from === week.to) {
-    return `Budget et dépenses du ${formatShortDay(week.from)}`
-  }
-
-  return `Budget et dépenses du ${formatShortDay(week.from)} au ${formatShortDay(week.to)}`
-}
+const PERIOD_KEY = 'dashboard-breakdown-period'
 
 // Landing page: where the month stands against the plan, at a glance
 export default function DashboardPage() {
   const { plan, slotId, settlements, reload: reloadPlan } = useOutletContext()
   const [month, setMonth] = useState(() => toMonthValue(new Date()))
-  // The breakdown and the category gauges follow the week, the month or the year so far, one choice remembered on the device
+  // The breakdown follows the week, the month or the year so far, the choice being remembered on the device
   const [period, setPeriod] = useState(() => loadPreference(PERIOD_KEY) ?? 'monthly')
   const isAnnual = period === 'annual'
   const { expenses, error, reload: reloadExpenses, removeExpense } = useExpenses(plan.id, slotId, month)
@@ -80,22 +61,13 @@ export default function DashboardPage() {
   }
 
   let periodTracking = tracking
-  let gaugeNote = undefined
-  // The rhythm marker of the gauges follows the period they cover
-  let gaugePace = paceOf(monthRange(month), today)
 
   if (period === 'weekly') {
-    const week = weekRangeOf(month, today)
-
-    periodTracking = weekTrackingOf(plan, expenses, slotId, month, week)
-    gaugeNote = weekNoteOf(week)
-    gaugePace = paceOf(week, today)
+    periodTracking = weekTrackingOf(plan, expenses, slotId, month, weekRangeOf(month, today))
   }
 
   if (isAnnual) {
     periodTracking = yearTracking
-    gaugeNote = yearNoteOf(month)
-    gaugePace = paceOf(yearToDateRange(month), today)
   }
 
   return (
@@ -130,16 +102,18 @@ export default function DashboardPage() {
         <SpendingPace points={spendingPaceOf(days, dailyBudget)} />
       </div>
 
-      <BudgetGauges
-        tracking={periodTracking}
-        actions={<PeriodSwitch period={period} onChange={changePeriod} label="Période des jauges" />}
-        note={gaugeNote}
-        pace={gaugePace}
-        tour="gauges"
-      />
+      {/* The gauges always follow the month, whatever period the breakdown above is showing */}
+      <BudgetGauges title="Budget du mois" tracking={tracking} pace={paceOf(monthRange(month), today)} tour="gauges" />
 
       {/* A lumpy expense is followed over the year, never against the month it happens to fall in */}
-      {hasEnvelopes && <BudgetGauges tracking={envelopes} pace={paceOf(yearRange(month.slice(0, 4)), today)} tour="annual-gauges" />}
+      {hasEnvelopes && (
+        <BudgetGauges
+          title="Budget de l’année"
+          tracking={envelopes}
+          pace={paceOf(yearRange(month.slice(0, 4)), today)}
+          tour="annual-gauges"
+        />
+      )}
     </>
   )
 }
