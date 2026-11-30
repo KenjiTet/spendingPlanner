@@ -1,4 +1,4 @@
-import { formatRoundAmount } from '../utils/format.js'
+import { formatAxisAmount, formatRoundAmount } from '../utils/format.js'
 
 // Short sentence telling how much is left, or by how much the budget is exceeded, read out with the bar
 function hintOf(spent, budget) {
@@ -39,8 +39,9 @@ export default function Gauge({ label, spent, budget, fill, status, pace, size =
     <div className={`gauge gauge--${status} gauge--${size}`}>
       <p className="gauge__head">
         <span className="gauge__label">{label}</span>
+        {/* The currency is carried by the figure below, this row only says what it is drawn from */}
         <span className="gauge__figures">
-          {formatRoundAmount(spent)} / {formatRoundAmount(budget)}
+          {formatAxisAmount(spent)} / {formatAxisAmount(budget)}
         </span>
       </p>
 

@@ -3478,6 +3478,8 @@ a.form__submit {
   --gauge-tint: var(--neutral-tint);
   display: grid;
   gap: 4px;
+  /* A long name must give way rather than push the bar out of its card */
+  min-width: 0;
 }
 
 .gauge--warning {
@@ -3497,6 +3499,8 @@ a.form__submit {
   gap: 8px;
   font-size: 0.75rem;
   color: var(--muted);
+  /* Lets the name be cut rather than widen the card */
+  min-width: 0;
 }
 
 .gauge__label {
